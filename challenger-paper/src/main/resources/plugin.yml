@@ -1,0 +1,15 @@
+name: Challenger
+version: 1.0.0
+main: ru.rulexworld.challenger.ChallengerPlugin
+api-version: '1.21.11'
+author: B0DR0DEV
+description: Competitive challenge modes for Paper servers.
+commands:
+  challenger:
+    description: Open CHALLENGER menu.
+    usage: /challenger [stop]
+    aliases: [ch]
+permissions:
+  challenger.admin:
+    description: Allows stopping active challenges.
+    default: op
