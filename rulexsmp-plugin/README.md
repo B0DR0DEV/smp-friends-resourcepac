@@ -20,9 +20,9 @@ BetterHud 1.14.1 supports Minecraft 1.21.11 and Java 21. It is a server plugin; 
 1. Stop the Paper server and back up the existing `plugins/RulexSMP` folder (especially `rulexsmp.db`).
 2. Replace the old RulexSMP JAR with `RulexSMP-1.1.0.jar`.
 3. Put PlaceholderAPI and BetterHud into `plugins/`.
-4. Start the server once. RulexSMP writes the RulexSMP-themed BetterHud HUD files and PNG assets before BetterHud loads.
+4. Upload the existing RULEX SMP V4 resource-pack ZIP into the server's `plugins/` folder and name it exactly `RULEX_SMP_Challenger_Edition_V4_1.21.11.zip`. Start the server once. RulexSMP writes the RulexSMP-themed BetterHud HUD files and PNG assets before BetterHud loads, and configures BetterHud to merge that V4 ZIP into its generated pack.
 5. Check the console for `Prepared the permanent RulexSMP quest card for BetterHud.` and BetterHud resource-pack generation messages.
-6. BetterHud creates its generated resource pack in `plugins/BetterHud/build`. Merge that generated pack with the existing RULEX SMP V4 pack before distributing it to players. Do not remove the existing pack's files; the packs must be merged, not substituted.
+6. Download the generated merged ZIP from `plugins/BetterHud/build` and replace the old server resource-pack file/URL with this generated ZIP. This final pack contains both the V4 menu styling and the quest-card font/images. Do not distribute the original V4 ZIP by itself after enabling the HUD.
 
 ## BetterHud layout
 The generated HUD is anchored at the upper-left corner, stays visible while a quest is active, and refreshes its progress. The card uses the same dark navy / cyan palette as the RULEX SMP resource-pack buttons. The right-side sidebar is not modified.
