@@ -8,7 +8,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.network.PacketByteBuf;
+import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.network.packet.CustomPayload;
@@ -23,12 +23,12 @@ public final class RulexQuestHud implements ClientModInitializer {
 
     public record HandshakePayload(String value) implements CustomPayload {
         public static final Id<HandshakePayload> ID = new Id<>(Identifier.of("rulesmp", "handshake"));
-        public static final PacketCodec<PacketByteBuf, HandshakePayload> CODEC = PacketCodec.tuple(PacketCodecs.STRING, HandshakePayload::value, HandshakePayload::new);
+        public static final PacketCodec<RegistryByteBuf, HandshakePayload> CODEC = PacketCodec.tuple(PacketCodecs.STRING, HandshakePayload::value, HandshakePayload::new);
         @Override public Id<? extends CustomPayload> getId() { return ID; }
     }
     public record QuestPayload(String data) implements CustomPayload {
         public static final Id<QuestPayload> ID = new Id<>(Identifier.of("rulesmp", "quest"));
-        public static final PacketCodec<PacketByteBuf, QuestPayload> CODEC = PacketCodec.tuple(PacketCodecs.STRING, QuestPayload::data, QuestPayload::new);
+        public static final PacketCodec<RegistryByteBuf, QuestPayload> CODEC = PacketCodec.tuple(PacketCodecs.STRING, QuestPayload::data, QuestPayload::new);
         @Override public Id<? extends CustomPayload> getId() { return ID; }
     }
     private record Quest(String name, String material, int have, int need, long reward) {}
