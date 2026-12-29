@@ -20,6 +20,15 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.scoreboard.*;
 import org.bukkit.scheduler.BukkitTask;
 import java.io.File;
+import java.awt.Color;
+import java.awt.GradientPaint;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.sql.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -35,6 +44,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
 
     @Override public void onEnable() {
         saveDefaultConfig();
+        prepareQuestHud();
         try { openDatabase(); loadPlayers(); } catch (Exception ex) { getLogger().severe("Database startup failed: "+ex.getMessage()); getServer().getPluginManager().disablePlugin(this); return; }
         getServer().getPluginManager().registerEvents(this,this);
         for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader")) {
@@ -51,6 +61,150 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     @Override public void onDisable() {
         if(sidebarTask!=null)sidebarTask.cancel();
         if(db!=null)try{db.close();}catch(SQLException ignored){}
+    }
+
+    private void prepareQuestHud() {
+        try {
+            File betterHud = new File(getDataFolder().getParentFile(), "BetterHud");
+            File root = new File(betterHud, "default");
+            File assets = new File(root, "assets");
+            File images = new File(root, "images");
+            File layouts = new File(root, "layouts");
+            File huds = new File(root, "huds");
+            File texts = new File(root, "texts");
+            for (File folder : List.of(assets, images, layouts, huds, texts)) {
+                if (!folder.exists() && !folder.mkdirs()) throw new IllegalStateException("Cannot create " + folder);
+            }
+
+            writeQuestHudImage(new File(assets, "rulexsmp_quest_panel.png"), "panel", 0);
+            String[] iconNames = {"coal", "raw_iron", "diamond", "rotten_flesh", "bone", "iron_ingot", "cod", "barrier"};
+            for (String icon : iconNames) writeQuestHudImage(new File(assets, "rulexsmp_icon_" + icon + ".png"), icon, 0);
+            writeQuestHudImage(new File(assets, "rulexsmp_bar_bg.png"), "barbg", 0);
+            for (int i = 1; i <= 10; i++) writeQuestHudImage(new File(assets, "rulexsmp_bar_" + (i * 10) + ".png"), "barfill", i);
+
+            StringBuilder imageYaml = new StringBuilder();
+            imageYaml.append("rulexsmp_quest_panel:\n  type: single\n  file: rulexsmp_quest_panel.png\n");
+            for (String icon : iconNames) imageYaml.append("rulexsmp_icon_").append(icon).append(":\n  type: single\n  file: rulexsmp_icon_").append(icon).append(".png\n");
+            imageYaml.append("rulexsmp_bar_bg:\n  type: single\n  file: rulexsmp_bar_bg.png\n");
+            for (int i = 1; i <= 10; i++) imageYaml.append("rulexsmp_bar_").append(i * 10).append(":\n  type: single\n  file: rulexsmp_bar_").append(i * 10).append(".png\n");
+            Files.writeString(new File(images, "rulexsmp-quest-images.yml").toPath(), imageYaml.toString(), StandardCharsets.UTF_8);
+
+            StringBuilder layout = new StringBuilder();
+            layout.append("rulexsmp_quest_card:\n  images:\n    1:\n      name: rulexsmp_quest_panel\n      x: 0\n      y: 0\n");
+            String[][] iconConditions = {
+                {"coal","minecraft:coal"},{"raw_iron","minecraft:raw_iron"},{"diamond","minecraft:diamond"},
+                {"rotten_flesh","minecraft:rotten_flesh"},{"bone","minecraft:bone"},{"iron_ingot","minecraft:iron_ingot"},
+                {"cod","minecraft:cod"},{"barrier","minecraft:barrier"}
+            };
+            int slot = 2;
+            for (String[] icon : iconConditions) {
+                layout.append("    ").append(slot++).append(":\n      name: rulexsmp_icon_").append(icon[0])
+                    .append("\n      x: 15\n      y: 27\n      conditions:\n        1:\n          first: \"papi:rulexsmp_material\"\n          second: \"'").append(icon[1]).append("'\"\n          operation: \"==\"\n");
+            }
+            layout.append("    ").append(slot++).append(":\n      name: rulexsmp_bar_bg\n      x: 104\n      y: 65\n");
+            for (int i = 1; i <= 10; i++) {
+                int lower = (i - 1) * 10;
+                int upper = i * 10;
+                layout.append("    ").append(slot++).append(":\n      name: rulexsmp_bar_").append(upper)
+                    .append("\n      x: 104\n      y: 65\n      conditions:\n        1:\n          first: \"papi:rulexsmp_percent\"\n          second: ").append(lower).append("\n          operation: \">\"\n        2:\n          first: \"papi:rulexsmp_percent\"\n          second: ").append(upper).append("\n          operation: \"<=\"\n");
+            }
+            layout.append("  texts:\n    1:\n      name: rulexsmp_quest_font\n      pattern: \"ЗАДАНИЕ\"\n      x: 61\n      y: 14\n      scale: 0.72\n      color: \"#5DEBFF\"\n      align: left\n");
+            layout.append("    2:\n      name: rulexsmp_quest_font\n      pattern: \"[papi:rulexsmp_name]\"\n      x: 61\n      y: 31\n      scale: 1.12\n      color: \"#F2FAFF\"\n      align: left\n");
+            layout.append("    3:\n      name: rulexsmp_quest_font\n      pattern: \"[papi:rulexsmp_progress] / [papi:rulexsmp_amount]\"\n      x: 61\n      y: 52\n      scale: 0.82\n      color: \"#B9D2E5\"\n      align: left\n");
+            layout.append("    4:\n      name: rulexsmp_quest_font\n      pattern: \"НАГРАДА  [papi:rulexsmp_reward] COINS\"\n      x: 153\n      y: 52\n      scale: 0.72\n      color: \"#FFD47A\"\n      align: left\n");
+            Files.writeString(new File(layouts, "rulexsmp-quest-layout.yml").toPath(), layout.toString(), StandardCharsets.UTF_8);
+
+            Files.writeString(new File(huds, "rulexsmp-quest-hud.yml").toPath(),
+                "rulexsmp_quest_hud:\n  tick: 2\n  layouts:\n    1:\n      name: rulexsmp_quest_card\n      gui:\n        x: 0\n        y: 0\n      pixel:\n        x: 8\n        y: 8\n", StandardCharsets.UTF_8);
+            Files.writeString(new File(texts, "rulexsmp-quest-font.yml").toPath(),
+                "rulexsmp_quest_font:\n  merge-default-bitmap: true\n  use-unifont: true\n  include: []\n", StandardCharsets.UTF_8);
+
+            File configFile = new File(betterHud, "config.yml");
+            org.bukkit.configuration.file.YamlConfiguration bh = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(configFile);
+            List<String> defaults = new ArrayList<>(bh.getStringList("default-hud"));
+            defaults.removeIf(name -> name.equalsIgnoreCase("test_hud"));
+            if (!defaults.contains("rulexsmp_quest_hud")) defaults.add("rulexsmp_quest_hud");
+            bh.set("default-hud", defaults);
+            if (!bh.contains("namespace")) bh.set("namespace", "rulexsmp");
+            if (!bh.contains("pack-type")) bh.set("pack-type", "zip");
+            if (!bh.contains("minecraft-jar-version")) bh.set("minecraft-jar-version", "bukkit");
+            if (!bh.contains("load-minecraft-default-textures")) bh.set("load-minecraft-default-textures", true);
+            if (!bh.contains("included-minecraft-list")) bh.set("included-minecraft-list", List.of("block", "item"));
+            bh.save(configFile);
+            getLogger().info("Prepared the permanent RulexSMP quest card for BetterHud.");
+        } catch (Exception ex) {
+            getLogger().warning("Could not prepare BetterHud quest card: " + ex.getMessage());
+        }
+    }
+
+    private void writeQuestHudImage(File file, String kind, int level) throws Exception {
+        int width = kind.equals("panel") ? 276 : kind.equals("barbg") ? 146 : kind.equals("barfill") ? Math.max(2, 146 * level / 10) : 32;
+        int height = kind.equals("panel") ? 88 : kind.startsWith("bar") ? 7 : 32;
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        if (kind.equals("panel")) {
+            g.setColor(new Color(2, 8, 19, 185));
+            g.fill(new RoundRectangle2D.Double(1, 2, width - 2, height - 3, 12, 12));
+            g.setPaint(new GradientPaint(0, 0, new Color(14, 31, 53, 246), 0, height, new Color(5, 14, 29, 246)));
+            g.fill(new RoundRectangle2D.Double(2, 1, width - 4, height - 4, 10, 10));
+            g.setColor(new Color(57, 214, 235, 220));
+            g.draw(new RoundRectangle2D.Double(2, 1, width - 5, height - 5, 10, 10));
+            g.setColor(new Color(69, 225, 245, 180));
+            g.fillRoundRect(8, 9, 3, height - 21, 2, 2);
+            g.setColor(new Color(58, 103, 133, 95));
+            g.drawLine(18, 15, width - 13, 15);
+            g.setColor(new Color(31, 62, 86, 150));
+            g.drawLine(58, 57, width - 14, 57);
+            g.setColor(new Color(255, 255, 255, 12));
+            g.drawLine(15, 5, width - 15, 5);
+        } else if (kind.equals("barbg")) {
+            g.setColor(new Color(4, 10, 22, 240));
+            g.fillRoundRect(0, 0, width, height, 5, 5);
+            g.setColor(new Color(59, 91, 116, 220));
+            g.drawRoundRect(0, 0, width - 1, height - 1, 5, 5);
+        } else if (kind.equals("barfill")) {
+            g.setPaint(new GradientPaint(0, 0, new Color(85, 240, 249), width, 0, new Color(32, 167, 219)));
+            g.fillRoundRect(0, 0, width, height, 5, 5);
+            g.setColor(new Color(218, 255, 255, 180));
+            g.drawLine(2, 1, Math.max(2, width - 3), 1);
+        } else {
+            drawQuestIcon(g, kind);
+        }
+        g.dispose();
+        ImageIO.write(image, "png", file);
+    }
+
+    private void drawQuestIcon(Graphics2D g, String kind) {
+        String[] pattern = switch (kind) {
+            case "coal" -> new String[]{"........","...kk...","..kggk..",".kgdggk.",".kgkgdk.", "..kggk..","...kk...","........"};
+            case "raw_iron" -> new String[]{"........","..rrrr..",".rllrrr.",".rllrrr.",".rrllrr.", "..rrrr..","...rr...","........"};
+            case "diamond" -> new String[]{"........","...cc...","..cbbc..",".cbbbc..",".cbbbc..","..cbbc..","...cc...","........"};
+            case "rotten_flesh" -> new String[]{"........","..ppp..."," .prrp..",".pprrp..",".prppp..","..ppp...","...p....","........"};
+            case "bone" -> new String[]{"........","..ww....",".ww.....","..ww....","...ww...","....ww..",".....ww.","........"};
+            case "iron_ingot" -> new String[]{"........","..ssss..",".swwwws.",".swwwws.",".swwwws.","..ssss..","........","........"};
+            case "cod" -> new String[]{"........","...bb...","..bwwb..",".bwwwbb.",".bwwbb..","..bbb...","...b....","........"};
+            default -> new String[]{"........","..rrrr..",".rwwrrr.",".rwwrrr.",".rrrrr..","..rrr...","........","........"};
+        };
+        java.util.Map<Character,Color> colors = Map.of(
+            'k', new Color(22,28,38), 'g', new Color(65,75,88), 'd', new Color(105,115,128),
+            'r', new Color(139,91,67), 'l', new Color(185,132,91), 'c', new Color(76,226,240),
+            'b', new Color(26,107,177), 'w', new Color(220,236,241), 's', new Color(164,181,194),
+            'p', new Color(137,65,66)
+        );
+        for (int y = 0; y < pattern.length; y++) {
+            String row = pattern[y];
+            for (int x = 0; x < row.length(); x++) {
+                char c = row.charAt(x);
+                Color color = colors.get(c);
+                if (color != null) {
+                    g.setColor(color);
+                    g.fillRect(2 + x * 4, 2 + y * 4, 4, 4);
+                }
+            }
+        }
+        g.setColor(new Color(255,255,255,70));
+        g.drawRect(1, 1, 29, 29);
     }
 
     private void openDatabase() throws Exception {
