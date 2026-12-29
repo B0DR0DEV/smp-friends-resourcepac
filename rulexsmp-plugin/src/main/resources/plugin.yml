@@ -16,9 +16,9 @@ commands:
   rulesmp:
     description: RulexSMP administration
     permission: rulexsmp.admin
-permissions:
-  rulexsmp.admin:
-    default: op
   upgrader:
     aliases: [upgrade]
     description: Open the guaranteed item upgrader
+permissions:
+  rulexsmp.admin:
+    default: op
