@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "rulexsmp_quest_hud",
+  "version": "${version}",
+  "name": "RULEX SMP Quest HUD",
+  "description": "Required client HUD for RULEX SMP quests.",
+  "environment": "client",
+  "entrypoints": { "client": ["ru.rulexworld.hud.RulexQuestHud"] },
+  "depends": { "fabricloader": ">=0.18.4", "minecraft": "=1.21.11", "fabric-api": "*", "java": ">=21" }
+}
