@@ -6,7 +6,7 @@ on:
       - '.github/workflows/rulexsmp-plugin-build.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,3 +26,10 @@ jobs:
           path: rulexsmp-plugin/target/RulexSMP-1.1.0.jar
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish RulexSMP Core release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view RulexSMP-1.1.0 >/dev/null 2>&1 || gh release create RulexSMP-1.1.0 --title "RulexSMP Core 1.1.0 — Quest HUD" --notes "Paper 1.21.11 / Java 21. Includes the permanent BetterHud quest card integration. Requires PlaceholderAPI and BetterHud 1.14.1+ on the server."
+          gh release upload RulexSMP-1.1.0 rulexsmp-plugin/target/RulexSMP-1.1.0.jar --clobber
