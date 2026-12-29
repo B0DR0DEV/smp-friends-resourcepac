@@ -24,7 +24,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private Connection db;
     private final Map<UUID,Long> balances = new ConcurrentHashMap<>();
     private final Map<UUID,Map<String,Integer>> progress = new ConcurrentHashMap<>();
-    private final Map<UUID,String> lastQuest = new ConcurrentHashMap<>();
+    private final Set<String> claimedQuests = ConcurrentHashMap.newKeySet();
     private final Map<UUID,Integer> shopPages = new ConcurrentHashMap<>();
     private final String[] categories = {"armor","weapons","pickaxes","misc"};
     private BukkitTask sidebarTask, actionTask;
@@ -58,7 +58,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     }
     private void loadPlayers() throws SQLException {
         try(Statement st=db.createStatement();ResultSet rs=st.executeQuery("SELECT uuid,coins FROM players")){while(rs.next())balances.put(UUID.fromString(rs.getString(1)),rs.getLong(2));}
-        try(Statement st=db.createStatement();ResultSet rs=st.executeQuery("SELECT uuid,quest,amount FROM quest_progress")){while(rs.next())progress.computeIfAbsent(UUID.fromString(rs.getString(1)),k->new ConcurrentHashMap<>()).put(rs.getString(2),rs.getInt(3));}
+        try(Statement st=db.createStatement();ResultSet rs=st.executeQuery("SELECT uuid,quest,amount,claimed FROM quest_progress")){while(rs.next()){ UUID id=UUID.fromString(rs.getString(1)); progress.computeIfAbsent(id,k->new ConcurrentHashMap<>()).put(rs.getString(2),rs.getInt(3)); if(rs.getInt(4)==1)claimedQuests.add(id+":"+rs.getString(2)); }}
     }
     private long balance(UUID id){return balances.getOrDefault(id,(long)getConfig().getInt("settings.starting-coins",0));}
     private void setBalance(UUID id,long value){
@@ -150,8 +150,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         for(int i=0;i<Math.min(10,list.size());i++){OfflinePlayer op=Bukkit.getOfflinePlayer(list.get(i).getKey());p.sendMessage(col("&7"+(i+1)+". &f"+(op.getName()==null?"Unknown":op.getName())+" &8— &a"+list.get(i).getValue()+" coins"));}
     }
     @EventHandler public void onBreak(BlockBreakEvent e){Material m=e.getBlock().getType();String key=m.name();for(String q:getConfig().getConfigurationSection("quests").getKeys(false)){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("mine".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(key))addProgress(e.getPlayer().getUniqueId(),q,1);}}
-    @EventHandler public void onKill(EntityDeathEvent e){Player p=e.getEntity().getKiller();if(p==null)return;String type=e.getEntityType().name();for(String q:getConfig().getConfigurationSection("quests").getKeys(false)){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("kill".equalsIgnoreCase(s.getString("type"))&&s.getString("entity","").equalsIgnoreCase(type))addProgress(p.getUniqueId(),q,1);}}
-    @EventHandler public void onCraft(CraftItemEvent e){if(!(e.getWhoClicked() instanceof Player p))return;String mat=e.getRecipe().getResult().getType().name();for(String q:getConfig().getConfigurationSection("quests").getKeys(false)){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("craft".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(mat))addProgress(p.getUniqueId(),q,e.isShiftClick()?e.getInventory().getResult().getAmount():1);}}
+    @EventHandler public void onKill(EntityDeathEvent e){Player p=e.getEntity().getKiller();if(p==null)return;String type=e.getEntity().getType().name();for(String q:getConfig().getConfigurationSection("quests").getKeys(false)){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("kill".equalsIgnoreCase(s.getString("type"))&&s.getString("entity","").equalsIgnoreCase(type))addProgress(p.getUniqueId(),q,1);}}
+    @EventHandler public void onCraft(CraftItemEvent e){if(!(e.getWhoClicked() instanceof Player p))return;String mat=e.getRecipe().getResult().getType().name();for(String q:getConfig().getConfigurationSection("quests").getKeys(false)){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("craft".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(mat))addProgress(p.getUniqueId(),q,e.isShiftClick()?(e.getCurrentItem()==null?1:e.getCurrentItem().getAmount()):1);}}
     @EventHandler public void onFish(PlayerFishEvent e){if(e.getState()!=PlayerFishEvent.State.CAUGHT_FISH||!(e.getCaught() instanceof Item item))return;String mat=item.getItemStack().getType().name();for(String q:getConfig().getConfigurationSection("quests").getKeys(false)){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("fish".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(mat))addProgress(e.getPlayer().getUniqueId(),q,item.getItemStack().getAmount());}}
     @EventHandler public void onJoin(PlayerJoinEvent e){Bukkit.getScheduler().runTaskLater(this,()->updateSidebar(e.getPlayer()),20);}
 }
