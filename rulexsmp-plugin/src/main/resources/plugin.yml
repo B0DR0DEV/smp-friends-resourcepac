@@ -4,7 +4,8 @@ main: ru.rulexworld.smp.RulexSMP
 api-version: '1.21'
 author: B0DR0DEV
 description: Economy, quests, shop and sidebar for RULEX SMP
-softdepend: [PlaceholderAPI, BetterHud]
+softdepend: [PlaceholderAPI]
+loadbefore: [BetterHud]
 commands:
   balance:
     aliases: [bal, money]
