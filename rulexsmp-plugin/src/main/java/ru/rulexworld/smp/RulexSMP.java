@@ -192,10 +192,23 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     }
     private void openShop(Player p,String category){
         int page=Arrays.asList(categories).indexOf(category);if(page<0)page=0;shopPages.put(p.getUniqueId(),page);
-        Inventory inv=Bukkit.createInventory(null,54,col("&0RULEX SMP &8| &bМагазин"));
-        for(int i=0;i<4;i++){Material m=Material.matchMaterial(i==0?"DIAMOND_CHESTPLATE":i==1?"DIAMOND_SWORD":i==2?"DIAMOND_PICKAXE":"ENDER_PEARL");inv.setItem(45+i,item(m,(i==page?"&b➤ ":"&7")+categoryName(categories[i]),"&8Нажми, чтобы открыть"));}
-        ConfigurationSection sec=getConfig().getConfigurationSection("shop."+category);if(sec!=null){int slot=0;for(String raw:sec.getKeys(false)){if(slot>=36)break;Material m=Material.matchMaterial(raw.toUpperCase(Locale.ROOT));if(m==null)continue;long price=sec.getLong(raw);inv.setItem(slot++,item(m,"&f"+pretty(raw),"&7Цена: &6"+price+" coins","&aНажми, чтобы купить","&0buy:"+raw));}}
-        inv.setItem(49,item(Material.BARRIER,"&cЗакрыть"));p.openInventory(inv);
+        Inventory inv=Bukkit.createInventory(null,54,col("&0✦ RULEX SMP &8/ &bМАГАЗИН"));
+        Material pane=Material.BLACK_STAINED_GLASS_PANE;
+        for(int slot=0;slot<9;slot++)inv.setItem(slot,item(pane," "));
+        for(int slot=36;slot<54;slot++)inv.setItem(slot,item(pane," "));
+        inv.setItem(4,item(Material.NETHER_STAR,"&b&lRULEX MARKET","&8━━━━━━━━━━━━━━━━","&7Выбери предмет и нажми для покупки.","&7Баланс: &a"+balance(p.getUniqueId())+" coins","&8━━━━━━━━━━━━━━━━"));
+        Material[] icons={Material.DIAMOND_CHESTPLATE,Material.DIAMOND_SWORD,Material.DIAMOND_PICKAXE,Material.ENDER_PEARL};
+        for(int i=0;i<4;i++){
+            boolean selected=i==page;
+            inv.setItem(45+i,item(selected?Material.CYAN_STAINED_GLASS_PANE:icons[i],(selected?"&b&l◆ ":"&7")+categoryName(categories[i]),selected?"&aТекущий раздел":"&8Нажми, чтобы открыть раздел"));
+        }
+        ConfigurationSection sec=getConfig().getConfigurationSection("shop."+category);
+        if(sec!=null){int slot=10;for(String raw:sec.getKeys(false)){if(slot>43)break;Material m=Material.matchMaterial(raw.toUpperCase(Locale.ROOT));if(m==null)continue;
+            inv.setItem(slot,item(m,"&f&l"+pretty(raw),"&8━━━━━━━━━━━━","&7Цена: &b&l"+sec.getLong(raw)+" coins","&a▶ Нажми, чтобы купить","&8━━━━━━━━━━━━","&0buy:"+raw));
+            slot++;if(slot%9==8)slot+=2;
+        }}
+        inv.setItem(49,item(Material.BARRIER,"&cЗакрыть магазин"));
+        p.openInventory(inv);
     }
     private String categoryName(String s){return switch(s){case "armor"->"Броня";case "weapons"->"Оружие";case "pickaxes"->"Кирки";default->"Разное";};}
     private String pretty(String s){String[] a=s.split("_");StringJoiner j=new StringJoiner(" ");for(String x:a)j.add(Character.toUpperCase(x.charAt(0))+x.substring(1));return j.toString();}
