@@ -1,6 +1,5 @@
 settings:
   sidebar-update-ticks: 40
-  actionbar-update-ticks: 60
   starting-coins: 0
   currency-name: coins
 shop:
@@ -39,40 +38,45 @@ quests:
   mine_iron:
     type: mine
     material: IRON_ORE
+    display-material: RAW_IRON
     amount: 80
     reward: 900
     name: Железная жила
   mine_diamond:
     type: mine
     material: DIAMOND_ORE
+    display-material: DIAMOND
     amount: 25
     reward: 2500
     name: Алмазная охота
   kill_zombie:
     type: kill
     entity: ZOMBIE
+    display-material: ROTTEN_FLESH
     amount: 50
     reward: 800
     name: Ночная зачистка
   kill_skeleton:
     type: kill
     entity: SKELETON
+    display-material: BONE
     amount: 35
     reward: 1000
     name: Точный стрелок
   craft_iron:
     type: craft
     material: IRON_INGOT
+    display-material: IRON_INGOT
     amount: 32
     reward: 700
     name: Мастер кузни
   fish:
     type: fish
     material: COD
+    display-material: COD
     amount: 20
     reward: 900
     name: Рыбацкий улов
-
 upgrader:
   enchantments:
     sharpness:
