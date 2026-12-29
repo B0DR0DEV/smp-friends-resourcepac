@@ -1,12 +1,13 @@
-name: Build RulexSMP
+name: Build and release RulexSMP
 on:
   push:
     paths:
       - 'rulexsmp-plugin/**'
+      - 'SMP_Friends_Resource_Pack.zip'
       - '.github/workflows/rulexsmp-build.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,12 +21,36 @@ jobs:
       - name: Build plugin
         working-directory: rulexsmp-plugin
         run: mvn -B clean package
-      - name: Upload JAR
+      - name: Rebrand resource pack for RULEX SMP
+        run: |
+          python - <<'PY'
+          from zipfile import ZipFile, ZIP_DEFLATED
+          src = 'SMP_Friends_Resource_Pack.zip'
+          dst = 'RULEX_SMP_Resource_Pack_1.21.11.zip'
+          with ZipFile(src) as zin, ZipFile(dst, 'w', ZIP_DEFLATED) as zout:
+              for info in zin.infolist():
+                  data = zin.read(info.filename)
+                  if info.filename == 'README_RU.txt':
+                      text = data.decode('utf-8').replace('SMP FRIENDS', 'RULEX SMP')
+                      text = text.replace('- Uses Minecraft\'s nine-slice GUI scaling so button borders remain crisp.', '- Uses Minecraft\'s nine-slice GUI scaling so button borders remain crisp.\\n- Includes a matching dark navy / cyan GUI style for the server menus and /upgrader.')
+                      data = text.encode('utf-8')
+                  elif info.filename == 'pack.mcmeta':
+                      data = data.decode('utf-8').replace('SMP FRIENDS', 'RULEX SMP').encode('utf-8')
+                  zout.writestr(info, data)
+          with ZipFile(dst) as z:
+              assert z.testzip() is None
+          PY
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create V2 rulexsmp-plugin/target/RulexSMP-1.0.0.jar RULEX_SMP_Resource_Pack_1.21.11.zip --title "RULEX SMP v2" --notes "Paper 1.21.11 / Java 21. Includes sequential quests, persistent progress, shop, economy, guaranteed upgrader, and the rebranded resource pack."
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: RulexSMP-1.0.0
-          path: rulexsmp-plugin/target/RulexSMP-1.0.0.jar
+          name: RULEX-SMP-v2
+          path: |
+            rulexsmp-plugin/target/RulexSMP-1.0.0.jar
+            RULEX_SMP_Resource_Pack_1.21.11.zip
           if-no-files-found: error
           retention-days: 30
-
-# Rebuild after quest claim compile fix
