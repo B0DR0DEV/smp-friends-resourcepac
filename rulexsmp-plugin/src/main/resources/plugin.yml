@@ -1,9 +1,10 @@
 name: RulexSMP
-version: 1.0.0
+version: 1.1.0
 main: ru.rulexworld.smp.RulexSMP
 api-version: '1.21'
-author: RulexWorld
+author: B0DR0DEV
 description: Economy, quests, shop and sidebar for RULEX SMP
+softdepend: [PlaceholderAPI, BetterHud]
 commands:
   balance:
     aliases: [bal, money]
