@@ -5,6 +5,8 @@ import org.bukkit.boss.*;
 import org.bukkit.command.*;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.*;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.NamespacedKey;
 import org.bukkit.event.*;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
@@ -118,6 +120,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             case "balance" -> p.sendMessage(col("&b&lRULEX SMP &8» &fБаланс: &a"+balance(p.getUniqueId())+" coins"));
             case "shop" -> openShop(p,"armor");
             case "quests" -> {if(args.length>0&&args[0].equalsIgnoreCase("top"))showTop(p);else openQuests(p);}
+            case "upgrader" -> openUpgrader(p);
         }return true;
     }
     private void openQuests(Player p){
@@ -138,6 +141,30 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         }
         inv.setItem(49,item(Material.PLAYER_HEAD,"&bТвой баланс","&a"+balance(p.getUniqueId())+" coins"));p.openInventory(inv);
     }
+    private void openUpgrader(Player p){
+        Inventory inv=Bukkit.createInventory(null,27,col("&0RULEX SMP &8| &bАпгрейдер"));
+        inv.setItem(10,item(Material.ENCHANTED_BOOK,"&bОстрота +1","&7Для мечей и топоров","&7Цена: &6"+getConfig().getLong("upgrader.enchantments.sharpness.price",250)+" coins","&aГарантированное улучшение","&0upgrade:sharpness"));
+        inv.setItem(13,item(Material.ENCHANTED_BOOK,"&bПрочность +1","&7Для предметов с прочностью","&7Цена: &6"+getConfig().getLong("upgrader.enchantments.unbreaking.price",200)+" coins","&aГарантированное улучшение","&0upgrade:unbreaking"));
+        inv.setItem(16,item(Material.ENCHANTED_BOOK,"&bЭффективность +1","&7Для инструментов","&7Цена: &6"+getConfig().getLong("upgrader.enchantments.efficiency.price",250)+" coins","&aГарантированное улучшение","&0upgrade:efficiency"));
+        inv.setItem(22,item(Material.BARRIER,"&cЗакрыть"));
+        p.openInventory(inv);
+    }
+    private void applyUpgrade(Player p,String key){
+        ItemStack held=p.getInventory().getItemInMainHand();
+        if(held.getType().isAir()){p.sendMessage(col("&cВозьми предмет в основную руку."));return;}
+        Enchantment enchant=Enchantment.getByKey(NamespacedKey.minecraft(key));
+        if(enchant==null||!enchant.canEnchantItem(held)){p.sendMessage(col("&cЭто зачарование не подходит предмету в руке."));return;}
+        int current=held.getEnchantmentLevel(enchant);
+        if(current>=enchant.getMaxLevel()){p.sendMessage(col("&eНа предмете уже максимальный уровень этого зачарования."));return;}
+        long price=getConfig().getLong("upgrader.enchantments."+key+".price",250);
+        if(balance(p.getUniqueId())<price){p.sendMessage(col("&cНедостаточно coins. Нужно: "+price));return;}
+        setBalance(p.getUniqueId(),balance(p.getUniqueId())-price);
+        held.addUnsafeEnchantment(enchant,current+1);
+        p.getInventory().setItemInMainHand(held);
+        p.sendMessage(col("&aГотово! &f"+pretty(key)+" &aулучшено до уровня "+(current+1)+"."));
+        p.playSound(p.getLocation(),Sound.BLOCK_ENCHANTMENT_TABLE_USE,0.8f,1.2f);
+        openUpgrader(p);
+    }
     private void openShop(Player p,String category){
         int page=Arrays.asList(categories).indexOf(category);if(page<0)page=0;shopPages.put(p.getUniqueId(),page);
         Inventory inv=Bukkit.createInventory(null,54,col("&0RULEX SMP &8| &bМагазин"));
@@ -150,7 +177,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     @EventHandler public void onClick(InventoryClickEvent e){
         if(!(e.getWhoClicked() instanceof Player p))return;String title=ChatColor.stripColor(e.getView().getTitle());if(title==null||!title.startsWith("RULEX SMP"))return;
         e.setCancelled(true);ItemStack it=e.getCurrentItem();if(it==null||!it.hasItemMeta())return;List<String> lore=it.getItemMeta().getLore();if(lore==null)return;
-        for(String l:lore){String clean=ChatColor.stripColor(l);if(clean.startsWith("quest:")){String key=clean.substring(6);claimQuest(p,key);openQuests(p);return;}if(clean.startsWith("buy:")){buy(p,clean.substring(4));return;}}
+        for(String l:lore){String clean=ChatColor.stripColor(l);if(clean.startsWith("quest:")){String key=clean.substring(6);claimQuest(p,key);openQuests(p);return;}if(clean.startsWith("upgrade:")){applyUpgrade(p,clean.substring(8));return;}if(clean.startsWith("buy:")){buy(p,clean.substring(4));return;}}
         if(title.contains("Магазин")&&e.getRawSlot()>=45&&e.getRawSlot()<=48){openShop(p,categories[e.getRawSlot()-45]);return;}
         if(e.getRawSlot()==49)p.closeInventory();
     }
@@ -180,9 +207,10 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         List<Map.Entry<UUID,Long>> list=new ArrayList<>(balances.entrySet());list.sort(Map.Entry.<UUID,Long>comparingByValue().reversed());p.sendMessage(col("&b&lRULEX SMP &8» &fТоп балансов"));
         for(int i=0;i<Math.min(10,list.size());i++){OfflinePlayer op=Bukkit.getOfflinePlayer(list.get(i).getKey());p.sendMessage(col("&7"+(i+1)+". &f"+(op.getName()==null?"Unknown":op.getName())+" &8— &a"+list.get(i).getValue()+" coins"));}
     }
-    @EventHandler public void onBreak(BlockBreakEvent e){Material m=e.getBlock().getType();String key=m.name();for(String q:getConfig().getConfigurationSection("quests").getKeys(false)){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("mine".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(key))addProgress(e.getPlayer().getUniqueId(),q,1);}}
-    @EventHandler public void onKill(EntityDeathEvent e){Player p=e.getEntity().getKiller();if(p==null)return;String type=e.getEntity().getType().name();for(String q:getConfig().getConfigurationSection("quests").getKeys(false)){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("kill".equalsIgnoreCase(s.getString("type"))&&s.getString("entity","").equalsIgnoreCase(type))addProgress(p.getUniqueId(),q,1);}}
+    private Set<String> questKeys(){ConfigurationSection qs=getConfig().getConfigurationSection("quests");return qs==null?Collections.emptySet():qs.getKeys(false);}
+    @EventHandler public void onBreak(BlockBreakEvent e){Material m=e.getBlock().getType();String key=m.name();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("mine".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(key))addProgress(e.getPlayer().getUniqueId(),q,1);}}
+    @EventHandler public void onKill(EntityDeathEvent e){Player p=e.getEntity().getKiller();if(p==null)return;String type=e.getEntity().getType().name();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("kill".equalsIgnoreCase(s.getString("type"))&&s.getString("entity","").equalsIgnoreCase(type))addProgress(p.getUniqueId(),q,1);}}
     @EventHandler public void onCraft(CraftItemEvent e){if(!(e.getWhoClicked() instanceof Player p))return;String mat=e.getRecipe().getResult().getType().name();for(String q:getConfig().getConfigurationSection("quests").getKeys(false)){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("craft".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(mat))addProgress(p.getUniqueId(),q,e.isShiftClick()?(e.getCurrentItem()==null?1:e.getCurrentItem().getAmount()):1);}}
     @EventHandler public void onFish(PlayerFishEvent e){if(e.getState()!=PlayerFishEvent.State.CAUGHT_FISH||!(e.getCaught() instanceof Item item))return;String mat=item.getItemStack().getType().name();for(String q:getConfig().getConfigurationSection("quests").getKeys(false)){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("fish".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(mat))addProgress(e.getPlayer().getUniqueId(),q,item.getItemStack().getAmount());}}
-    @EventHandler public void onJoin(PlayerJoinEvent e){Bukkit.getScheduler().runTaskLater(this,()->updateSidebar(e.getPlayer()),20);}
+    @EventHandler public void onJoin(PlayerJoinEvent e){Bukkit.getScheduler().runTaskLater(this,()->{updateSidebar(e.getPlayer());showQuestBar(e.getPlayer());},20);}
 }
