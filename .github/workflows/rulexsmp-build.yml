@@ -32,7 +32,7 @@ jobs:
                   data = zin.read(info.filename)
                   if info.filename == 'README_RU.txt':
                       text = data.decode('utf-8').replace('SMP FRIENDS', 'RULEX SMP')
-                      text = text.replace('- Uses Minecraft\'s nine-slice GUI scaling so button borders remain crisp.', '- Uses Minecraft\'s nine-slice GUI scaling so button borders remain crisp.\\n- Includes a matching dark navy / cyan GUI style for the server menus and /upgrader.')
+                      text = text.replace('- Uses Minecraft\'s nine-slice GUI scaling so button borders remain crisp.', '- Uses Minecraft\'s nine-slice GUI scaling so button borders remain crisp.\n- Includes a matching dark navy / cyan GUI style for the server menus and /upgrader.')
                       data = text.encode('utf-8')
                   elif info.filename == 'pack.mcmeta':
                       data = data.decode('utf-8').replace('SMP FRIENDS', 'RULEX SMP').encode('utf-8')
