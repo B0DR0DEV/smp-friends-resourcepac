@@ -1,0 +1,28 @@
+name: Build Challenger Paper 1.21.11
+on:
+  push:
+    paths:
+      - 'challenger-paper/**'
+      - '.github/workflows/challenger-paper-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build plugin
+        working-directory: challenger-paper
+        run: mvn -B clean package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Challenger-Paper-1.0.0
+          path: challenger-paper/target/Challenger-1.0.0.jar
+          if-no-files-found: error
+          retention-days: 30
