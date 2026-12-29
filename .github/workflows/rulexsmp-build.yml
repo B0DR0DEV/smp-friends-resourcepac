@@ -79,7 +79,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create V4 RULEX_SMP_Challenger_Edition_V4_1.21.11.zip --title "RULEX SMP V4 — Challenger Edition" --notes "Resource pack update for Challenger on Minecraft 1.21.11. Dark navy UI, cyan accents, restrained pink highlights, and refreshed normal / hover / disabled GUI button sprites."
+          gh release view V4 >/dev/null 2>&1 || gh release create V4 --title "RULEX SMP V4 — Challenger Edition" --notes "Resource pack update for Challenger on Minecraft 1.21.11. Dark navy UI, cyan accents, restrained pink highlights, and refreshed normal / hover / disabled GUI button sprites."
+          gh release upload V4 RULEX_SMP_Challenger_Edition_V4_1.21.11.zip --clobber
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
