@@ -71,3 +71,12 @@ quests:
     amount: 20
     reward: 900
     name: Рыбацкий улов
+
+upgrader:
+  enchantments:
+    sharpness:
+      price: 250
+    unbreaking:
+      price: 200
+    efficiency:
+      price: 250
