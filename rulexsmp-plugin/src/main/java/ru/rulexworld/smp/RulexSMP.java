@@ -120,9 +120,21 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         }return true;
     }
     private void openQuests(Player p){
-        Inventory inv=Bukkit.createInventory(null,54,col("&0RULEX SMP &8| &bЗадания"));ConfigurationSection qs=getConfig().getConfigurationSection("quests");if(qs==null)return;
-        int slot=0;for(String key:qs.getKeys(false)){if(slot>=45)break;ConfigurationSection q=qs.getConfigurationSection(key);int need=q.getInt("amount",1),have=progress.getOrDefault(p.getUniqueId(),Map.of()).getOrDefault(key,0);boolean done=have>=need;
-            Material icon=done?Material.LIME_DYE:Material.PAPER;inv.setItem(slot++,item(icon,(done?"&a":"&b")+q.getString("name",key),"&7Прогресс: &f"+have+"/"+need,"&7Награда: &6"+q.getLong("reward")+" coins",done?"&eНажми, чтобы забрать":"&8Выполни задание и забери награду", "&0quest:"+key));}
+        Inventory inv=Bukkit.createInventory(null,54,col("&0RULEX SMP &8| &bЗадания"));
+        ConfigurationSection qs=getConfig().getConfigurationSection("quests");if(qs==null)return;
+        String active=activeQuest(p.getUniqueId());int slot=10;
+        for(String key:qs.getKeys(false)){
+            if(slot>43)break;
+            ConfigurationSection q=qs.getConfigurationSection(key);
+            boolean claimed=claimedQuests.contains(p.getUniqueId()+":"+key);
+            int need=Math.max(1,q.getInt("amount",1));
+            int have=progress.getOrDefault(p.getUniqueId(),Map.of()).getOrDefault(key,0);
+            boolean unlocked=key.equals(active),done=unlocked&&have>=need;
+            Material icon=claimed?Material.LIME_DYE:unlocked?(done?Material.EMERALD:Material.PAPER):Material.GRAY_DYE;
+            String state=claimed?"&aПолучено":done?"&eНажми, чтобы забрать":unlocked?"&bАктивно":"&8Закрыто — выполни предыдущее";
+            inv.setItem(slot,item(icon,(claimed?"&a":unlocked?"&b":"&8")+q.getString("name",key),"&7Прогресс: &f"+(unlocked?have:0)+"/"+need,"&7Награда: &6"+q.getLong("reward")+" coins",state,"&0quest:"+key));
+            slot+=2;
+        }
         inv.setItem(49,item(Material.PLAYER_HEAD,"&bТвой баланс","&a"+balance(p.getUniqueId())+" coins"));p.openInventory(inv);
     }
     private void openShop(Player p,String category){
