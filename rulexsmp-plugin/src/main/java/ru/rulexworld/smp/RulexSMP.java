@@ -149,7 +149,10 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         }return true;
     }
     private void openQuests(Player p){
-        Inventory inv=Bukkit.createInventory(null,54,col("&0RULEX SMP &8| &bЗадания"));
+        Inventory inv=Bukkit.createInventory(null,54,col("&0✦ RULEX SMP &8/ &bЗАДАНИЯ"));
+        for(int i=0;i<9;i++)inv.setItem(i,item(Material.BLACK_STAINED_GLASS_PANE," "));
+        for(int i=45;i<54;i++)inv.setItem(i,item(Material.BLACK_STAINED_GLASS_PANE," "));
+        inv.setItem(4,item(Material.WRITABLE_BOOK,"&b&lRULEX QUESTS","&8━━━━━━━━━━━━","&7Выполняй цели и забирай награды.","&7Баланс: &a"+balance(p.getUniqueId())+" coins"));
         ConfigurationSection qs=getConfig().getConfigurationSection("quests");if(qs==null)return;
         String active=activeQuest(p.getUniqueId());int slot=10;
         for(String key:qs.getKeys(false)){
@@ -167,7 +170,10 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         inv.setItem(49,item(Material.PLAYER_HEAD,"&bТвой баланс","&a"+balance(p.getUniqueId())+" coins"));p.openInventory(inv);
     }
     private void openUpgrader(Player p){
-        Inventory inv=Bukkit.createInventory(null,27,col("&0RULEX SMP &8| &bАпгрейдер"));
+        Inventory inv=Bukkit.createInventory(null,27,col("&0✦ RULEX SMP &8/ &bUPGRADER"));
+        for(int i=0;i<9;i++)inv.setItem(i,item(Material.BLACK_STAINED_GLASS_PANE," "));
+        for(int i=18;i<27;i++)inv.setItem(i,item(Material.BLACK_STAINED_GLASS_PANE," "));
+        inv.setItem(4,item(Material.NETHER_STAR,"&b&lUPGRADER","&8━━━━━━━━━━━━","&7Гарантированное улучшение предметов.","&7Баланс: &a"+balance(p.getUniqueId())+" coins"));
         inv.setItem(10,item(Material.ENCHANTED_BOOK,"&bОстрота +1","&7Для мечей и топоров","&7Цена: &6"+getConfig().getLong("upgrader.enchantments.sharpness.price",250)+" coins","&aГарантированное улучшение","&0upgrade:sharpness"));
         inv.setItem(13,item(Material.ENCHANTED_BOOK,"&bПрочность +1","&7Для предметов с прочностью","&7Цена: &6"+getConfig().getLong("upgrader.enchantments.unbreaking.price",200)+" coins","&aГарантированное улучшение","&0upgrade:unbreaking"));
         inv.setItem(16,item(Material.ENCHANTED_BOOK,"&bЭффективность +1","&7Для инструментов","&7Цена: &6"+getConfig().getLong("upgrader.enchantments.efficiency.price",250)+" coins","&aГарантированное улучшение","&0upgrade:efficiency"));
