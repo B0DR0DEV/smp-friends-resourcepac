@@ -1,6 +1,7 @@
 package ru.rulexworld.smp;
 
 import org.bukkit.*;
+import org.bukkit.boss.*;
 import org.bukkit.command.*;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.*;
