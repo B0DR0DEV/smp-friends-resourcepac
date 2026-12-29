@@ -233,7 +233,17 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         for(int i=0;i<Math.min(10,list.size());i++){OfflinePlayer op=Bukkit.getOfflinePlayer(list.get(i).getKey());p.sendMessage(col("&7"+(i+1)+". &f"+(op.getName()==null?"Unknown":op.getName())+" &8— &a"+list.get(i).getValue()+" coins"));}
     }
     private Set<String> questKeys(){ConfigurationSection qs=getConfig().getConfigurationSection("quests");return qs==null?Collections.emptySet():qs.getKeys(false);}
-    @EventHandler public void onBreak(BlockBreakEvent e){Material m=e.getBlock().getType();String key=m.name();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("mine".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(key))addProgress(e.getPlayer().getUniqueId(),q,1);}}
+    @EventHandler public void onBreak(BlockBreakEvent e){
+        Material m=e.getBlock().getType();
+        for(String q:questKeys()){
+            ConfigurationSection section=getConfig().getConfigurationSection("quests."+q);
+            if(!"mine".equalsIgnoreCase(section.getString("type")))continue;
+            String target=section.getString("material","");
+            boolean match=target.equalsIgnoreCase(m.name());
+            if("COAL_ORE".equalsIgnoreCase(target))match=match||m==Material.DEEPSLATE_COAL_ORE;
+            if(match)addProgress(e.getPlayer().getUniqueId(),q,1);
+        }
+    }
     @EventHandler public void onKill(EntityDeathEvent e){Player p=e.getEntity().getKiller();if(p==null)return;String type=e.getEntity().getType().name();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("kill".equalsIgnoreCase(s.getString("type"))&&s.getString("entity","").equalsIgnoreCase(type))addProgress(p.getUniqueId(),q,1);}}
     @EventHandler public void onCraft(CraftItemEvent e){if(!(e.getWhoClicked() instanceof Player p))return;String mat=e.getRecipe().getResult().getType().name();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("craft".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(mat))addProgress(p.getUniqueId(),q,e.isShiftClick()?(e.getCurrentItem()==null?1:e.getCurrentItem().getAmount()):1);}}
     @EventHandler public void onFish(PlayerFishEvent e){if(e.getState()!=PlayerFishEvent.State.CAUGHT_FISH||!(e.getCaught() instanceof Item item))return;String mat=item.getItemStack().getType().name();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("fish".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(mat))addProgress(e.getPlayer().getUniqueId(),q,item.getItemStack().getAmount());}}
