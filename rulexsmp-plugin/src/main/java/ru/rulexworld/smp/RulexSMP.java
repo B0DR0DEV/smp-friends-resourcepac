@@ -219,7 +219,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private String categoryName(String s){return switch(s){case "armor"->"Броня";case "weapons"->"Оружие";case "pickaxes"->"Кирки";default->"Разное";};}
     private String pretty(String s){String[] a=s.split("_");StringJoiner j=new StringJoiner(" ");for(String x:a)j.add(Character.toUpperCase(x.charAt(0))+x.substring(1));return j.toString();}
     @EventHandler public void onClick(InventoryClickEvent e){
-        if(!(e.getWhoClicked() instanceof Player p))return;String title=ChatColor.stripColor(e.getView().getTitle());if(title==null||!title.startsWith("RULEX SMP"))return;
+        if(!(e.getWhoClicked() instanceof Player p))return;String title=ChatColor.stripColor(e.getView().getTitle());if(title==null||!title.contains("RULEX SMP"))return;
         e.setCancelled(true);ItemStack it=e.getCurrentItem();if(it==null||!it.hasItemMeta())return;List<String> lore=it.getItemMeta().getLore();if(lore==null)return;
         for(String l:lore){String clean=ChatColor.stripColor(l);if(clean.startsWith("quest:")){String key=clean.substring(6);claimQuest(p,key);openQuests(p);return;}if(clean.startsWith("upgrade:")){applyUpgrade(p,clean.substring(8));return;}if(clean.startsWith("buy:")){buy(p,clean.substring(4));return;}}
         if(title.contains("Магазин")&&e.getRawSlot()>=45&&e.getRawSlot()<=48){openShop(p,categories[e.getRawSlot()-45]);return;}
