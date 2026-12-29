@@ -1,8 +1,7 @@
-name: Build and release RulexSMP
+name: Build and release RULEX SMP Challenger pack
 on:
   push:
     paths:
-      - 'rulexsmp-plugin/**'
       - 'SMP_Friends_Resource_Pack.zip'
       - '.github/workflows/rulexsmp-build.yml'
   workflow_dispatch:
@@ -16,45 +15,75 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-          cache: maven
-      - name: Build plugin
-        working-directory: rulexsmp-plugin
-        run: mvn -B clean package
-      - name: Rebrand resource pack for RULEX SMP
+      - name: Install image tooling
+        run: python -m pip install --disable-pip-version-check Pillow
+      - name: Create Challenger Edition resource pack
         run: |
           python - <<'PY'
           from zipfile import ZipFile, ZIP_DEFLATED
+          from io import BytesIO
+          from PIL import Image, ImageDraw
           src = 'SMP_Friends_Resource_Pack.zip'
-          dst = 'RULEX_SMP_Resource_Pack_1.21.11.zip'
+          dst = 'RULEX_SMP_Challenger_Edition_1.21.11.zip'
+          replacements = {}
+          def make_button(kind):
+              im = Image.new('RGBA', (800, 80), (0, 0, 0, 0))
+              d = ImageDraw.Draw(im)
+              if kind == 'disabled':
+                  outer, inner, edge, top = '#111827', '#182237', '#35445d', '#26334a'
+              elif kind == 'highlighted':
+                  outer, inner, edge, top = '#071a31', '#12334b', '#56efff', '#23566c'
+              else:
+                  outer, inner, edge, top = '#091426', '#14233b', '#36cddd', '#203a55'
+              # Crisp, pixel-like bevel and inset, designed for the existing nine-slice metadata.
+              d.rectangle((0, 0, 799, 79), fill=outer)
+              d.rectangle((4, 4, 795, 75), fill=inner)
+              d.rectangle((4, 4, 795, 9), fill=top)
+              d.rectangle((4, 4, 795, 75), outline=edge, width=3)
+              d.line((8, 12, 791, 12), fill='#294b66', width=2)
+              d.line((8, 67, 791, 67), fill='#080f20', width=3)
+              if kind == 'highlighted':
+                  d.rectangle((12, 16, 20, 63), fill='#e879c8')
+                  d.rectangle((780, 16, 788, 63), fill='#39dff0')
+              else:
+                  d.rectangle((12, 16, 16, 63), fill=edge)
+              return im
+          for kind, path in [
+              ('normal', 'assets/minecraft/textures/gui/sprites/widget/button.png'),
+              ('disabled', 'assets/minecraft/textures/gui/sprites/widget/button_disabled.png'),
+              ('highlighted', 'assets/minecraft/textures/gui/sprites/widget/button_highlighted.png')
+          ]:
+              out = BytesIO()
+              make_button(kind).save(out, format='PNG', optimize=True)
+              replacements[path] = out.getvalue()
           with ZipFile(src) as zin, ZipFile(dst, 'w', ZIP_DEFLATED) as zout:
               for info in zin.infolist():
-                  data = zin.read(info.filename)
+                  data = replacements.get(info.filename, zin.read(info.filename))
                   if info.filename == 'README_RU.txt':
                       text = data.decode('utf-8').replace('SMP FRIENDS', 'RULEX SMP')
-                      text = text.replace('- Uses Minecraft\'s nine-slice GUI scaling so button borders remain crisp.', '- Uses Minecraft\'s nine-slice GUI scaling so button borders remain crisp.\n- Includes a matching dark navy / cyan GUI style for the server menus and /upgrader.')
+                      text += '\\n\\nCHALLENGER EDITION V3\\n- Updated GUI buttons: deep navy base, cyan edges, and restrained pink highlights.\\n- Includes normal, highlighted, and disabled button states for Minecraft 1.21.11.\\n- Keeps the existing nine-slice metadata and pack structure.\\n'
                       data = text.encode('utf-8')
                   elif info.filename == 'pack.mcmeta':
-                      data = data.decode('utf-8').replace('SMP FRIENDS', 'RULEX SMP').encode('utf-8')
+                      text = data.decode('utf-8').replace('SMP FRIENDS', 'RULEX SMP')
+                      text = text.replace('RULEX SMP', 'RULEX SMP • Challenger Edition V3')
+                      data = text.encode('utf-8')
                   zout.writestr(info, data)
           with ZipFile(dst) as z:
               assert z.testzip() is None
+              names = set(z.namelist())
+              for required in replacements:
+                  assert required in names, required
+          print('Created', dst)
           PY
-      - name: Publish GitHub release
+      - name: Publish V3 release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view V2 >/dev/null 2>&1 || gh release create V2 --title "RULEX SMP v2" --notes "Paper 1.21.11 / Java 21. Includes sequential quests, persistent progress, shop, economy, guaranteed upgrader, and the rebranded resource pack."
-          gh release upload V2 rulexsmp-plugin/target/RulexSMP-1.0.0.jar RULEX_SMP_Resource_Pack_1.21.11.zip --clobber
-      - name: Upload build artifacts
+          gh release create V3 RULEX_SMP_Challenger_Edition_1.21.11.zip --title "RULEX SMP V3 — Challenger Edition" --notes "Resource pack update for Challenger on Minecraft 1.21.11. Dark navy UI, cyan accents, restrained pink highlights, and refreshed normal / hover / disabled GUI button sprites."
+      - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: RULEX-SMP-v2
-          path: |
-            rulexsmp-plugin/target/RulexSMP-1.0.0.jar
-            RULEX_SMP_Resource_Pack_1.21.11.zip
+          name: RULEX-SMP-Challenger-V3
+          path: RULEX_SMP_Challenger_Edition_1.21.11.zip
           if-no-files-found: error
           retention-days: 30
