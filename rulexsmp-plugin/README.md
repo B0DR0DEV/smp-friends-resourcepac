@@ -20,3 +20,6 @@ Output: `target/RulexSMP-1.0.0.jar`
 Put the JAR in the Paper server's `plugins` folder and restart. Edit `plugins/RulexSMP/config.yml` to tune shop prices and quests.
 
 Note: the shop and quest menu use vanilla inventory GUI. The scoreboard uses the standard Minecraft sidebar (not true rounded panels; that requires a client-side mod/resource-pack support).
+
+
+CI build is configured in the repository root workflow.
