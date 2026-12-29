@@ -25,10 +25,7 @@ import java.sql.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-public final class RulexSMP extends JavaPlugin implements Listener, CommandExecutor, PluginMessageListener {
-    private static final String HUD_HANDSHAKE = "rulesmp:handshake";
-    private static final String HUD_QUEST = "rulesmp:quest";
-    private final Set<UUID> hudReady = ConcurrentHashMap.newKeySet();
+public final class RulexSMP extends JavaPlugin implements Listener, CommandExecutor {
     private Connection db;
     private final Map<UUID,Long> balances = new ConcurrentHashMap<>();
     private final Map<UUID,Map<String,Integer>> progress = new ConcurrentHashMap<>();
@@ -41,21 +38,18 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         saveDefaultConfig();
         try { openDatabase(); loadPlayers(); } catch (Exception ex) { getLogger().severe("Database startup failed: "+ex.getMessage()); getServer().getPluginManager().disablePlugin(this); return; }
         getServer().getPluginManager().registerEvents(this,this);
-        getServer().getMessenger().registerIncomingPluginChannel(this,HUD_HANDSHAKE,this);
-        getServer().getMessenger().registerOutgoingPluginChannel(this,HUD_QUEST);
         for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader")) {
             PluginCommand c=getCommand(cmd); if(c!=null)c.setExecutor(this);
         }
-        long s=Math.max(20,getConfig().getLong("settings.sidebar-update-ticks",40));
-        sidebarTask=Bukkit.getScheduler().runTaskTimer(this,()->Bukkit.getOnlinePlayers().forEach(p->{updateSidebar(p);sendQuestHud(p);}),20,s);
-        Bukkit.getOnlinePlayers().forEach(this::showQuestBar);
+        long sidebarTicks=Math.max(20,getConfig().getLong("settings.sidebar-update-ticks",40));
+        long actionbarTicks=Math.max(20,getConfig().getLong("settings.actionbar-update-ticks",60));
+        sidebarTask=Bukkit.getScheduler().runTaskTimer(this,new Runnable(){long ticks=0; public void run(){ticks+=20; for(Player p:Bukkit.getOnlinePlayers()){if(ticks%sidebarTicks==0)updateSidebar(p);if(ticks%actionbarTicks==0)updateActionbar(p);}}},20,20);
+        Bukkit.getOnlinePlayers().forEach(p->{updateSidebar(p);showQuestBar(p);});
         getLogger().info("RulexSMP enabled.");
     }
 
     @Override public void onDisable() {
         if(sidebarTask!=null)sidebarTask.cancel(); questBars.values().forEach(BossBar::removeAll);
-        getServer().getMessenger().unregisterIncomingPluginChannel(this,HUD_HANDSHAKE,this);
-        getServer().getMessenger().unregisterOutgoingPluginChannel(this,HUD_QUEST);
         if(db!=null)try{db.close();}catch(SQLException ignored){}
     }
 
@@ -90,32 +84,24 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         for(String key:qs.getKeys(false))if(!claimedQuests.contains(id+":"+key))return key;
         return null;
     }
-    private void showQuestBar(Player p){ sendQuestHud(p); }
-    private void sendQuestHud(Player p){
-        if(!hudReady.contains(p.getUniqueId()))return;
-        String key=activeQuest(p.getUniqueId());
-        String payload;
-        if(key==null) payload="DONE";
-        else {
+    private void showQuestBar(Player p){
+        UUID id=p.getUniqueId();
+        BossBar bar=questBars.computeIfAbsent(id,k->Bukkit.createBossBar("",BarColor.BLUE,BarStyle.SOLID));
+        String key=activeQuest(id);
+        if(key==null){
+            bar.setTitle(col("&b&lRULEX SMP &8» &aВсе задания выполнены!"));
+            bar.setProgress(1.0);
+        }else{
             ConfigurationSection q=getConfig().getConfigurationSection("quests."+key);
             int need=Math.max(1,q.getInt("amount",1));
-            int have=progress.getOrDefault(p.getUniqueId(),Map.of()).getOrDefault(key,0);
-            String material=q.getString("display-material",q.getString("material",q.getString("entity","PAPER")));
-            payload=key+"\t"+q.getString("name",key)+"\t"+material+"\t"+have+"\t"+need+"\t"+q.getLong("reward");
+            int have=Math.min(need,progress.getOrDefault(id,Map.of()).getOrDefault(key,0));
+            bar.setTitle(col("&b&lЗАДАНИЕ &8» &f"+q.getString("name",key)+" &7"+have+"/"+need+" &8• &6+"+q.getLong("reward")+" coins"));
+            bar.setProgress(Math.max(0.0,Math.min(1.0,(double)have/need)));
         }
-        p.sendPluginMessage(this,HUD_QUEST,encodePayload(payload));
-    }
-    private byte[] encodePayload(String value){
-        byte[] raw=value.getBytes(StandardCharsets.UTF_8);
-        java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream(raw.length+5);
-        int n=raw.length;
-        while((n & ~0x7F)!=0){out.write((n & 0x7F)|0x80);n >>>= 7;}
-        out.write(n);out.writeBytes(raw);return out.toByteArray();
-    }
-    @Override public void onPluginMessageReceived(String channel, Player player, byte[] message){
-        if(!HUD_HANDSHAKE.equals(channel))return;
-        hudReady.add(player.getUniqueId());
-        sendQuestHud(player);
+        bar.setColor(BarColor.BLUE);
+        bar.setStyle(BarStyle.SOLID);
+        if(!bar.getPlayers().contains(p))bar.addPlayer(p);
+        bar.setVisible(true);
     }
     private String col(String s){return ChatColor.translateAlternateColorCodes('&',s);}
     private ItemStack item(Material m,String name,String... lore){
@@ -270,12 +256,13 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         Player p=e.getPlayer();
         Bukkit.getScheduler().runTaskLater(this,()->{
             if(!p.isOnline())return;
-            if(!hudReady.contains(p.getUniqueId())){
-                p.kickPlayer(col("&cДля входа требуется обязательный RULEX SMP HUD мод\n&7Установи клиентский мод для Minecraft 1.21.11 и Fabric."));
-                return;
-            }
-            updateSidebar(p);sendQuestHud(p);
-        },100L);
+            updateSidebar(p);
+            showQuestBar(p);
+            updateActionbar(p);
+        },20L);
     }
-    @EventHandler public void onQuit(PlayerQuitEvent e){hudReady.remove(e.getPlayer().getUniqueId());}
+    @EventHandler public void onQuit(PlayerQuitEvent e){
+        BossBar bar=questBars.remove(e.getPlayer().getUniqueId());
+        if(bar!=null)bar.removeAll();
+    }
 }
