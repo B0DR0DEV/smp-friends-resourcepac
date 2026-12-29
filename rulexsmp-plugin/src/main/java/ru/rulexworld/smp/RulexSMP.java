@@ -1,7 +1,6 @@
 package ru.rulexworld.smp;
 
 import org.bukkit.*;
-import org.bukkit.boss.*;
 import org.bukkit.command.*;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.*;
@@ -16,10 +15,10 @@ import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.java.JavaPlugin;
+import me.clip.placeholderapi.expansion.PlaceholderExpansion;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.scoreboard.*;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.plugin.messaging.PluginMessageListener;
-import java.nio.charset.StandardCharsets;
 import java.io.File;
 import java.sql.*;
 import java.util.*;
@@ -32,7 +31,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private final Set<String> claimedQuests = ConcurrentHashMap.newKeySet();
     private final Map<UUID,Integer> shopPages = new ConcurrentHashMap<>();
     private final String[] categories = {"armor","weapons","pickaxes","misc"};
-    private BukkitTask sidebarTask; private final Map<UUID,BossBar> questBars = new ConcurrentHashMap<>();
+    private BukkitTask sidebarTask;
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -42,14 +41,15 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             PluginCommand c=getCommand(cmd); if(c!=null)c.setExecutor(this);
         }
         long sidebarTicks=Math.max(20,getConfig().getLong("settings.sidebar-update-ticks",40));
-        long actionbarTicks=Math.max(20,getConfig().getLong("settings.actionbar-update-ticks",60));
-        sidebarTask=Bukkit.getScheduler().runTaskTimer(this,new Runnable(){long ticks=0; public void run(){ticks+=20; for(Player p:Bukkit.getOnlinePlayers()){if(ticks%sidebarTicks==0)updateSidebar(p);if(ticks%actionbarTicks==0)updateActionbar(p);}}},20,20);
-        Bukkit.getOnlinePlayers().forEach(p->{updateSidebar(p);showQuestBar(p);});
+        long updateTicks=Math.max(20,getConfig().getLong("settings.sidebar-update-ticks",40));
+        sidebarTask=Bukkit.getScheduler().runTaskTimer(this,()->Bukkit.getOnlinePlayers().forEach(this::updateSidebar),updateTicks,updateTicks);
+        if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) new QuestPlaceholders().register();
+        Bukkit.getOnlinePlayers().forEach(this::updateSidebar);
         getLogger().info("RulexSMP enabled.");
     }
 
     @Override public void onDisable() {
-        if(sidebarTask!=null)sidebarTask.cancel(); questBars.values().forEach(BossBar::removeAll);
+        if(sidebarTask!=null)sidebarTask.cancel();
         if(db!=null)try{db.close();}catch(SQLException ignored){}
     }
 
@@ -76,32 +76,13 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         int max=q.getInt("amount",1), old=map.getOrDefault(key,0); if(old>=max)return;
         int now=Math.min(max,old+amount); map.put(key,now);
         Bukkit.getScheduler().runTaskAsynchronously(this,()->{try(PreparedStatement p=db.prepareStatement("INSERT INTO quest_progress(uuid,quest,amount,claimed) VALUES(?,?,?,0) ON CONFLICT(uuid,quest) DO UPDATE SET amount=excluded.amount")){p.setString(1,id.toString());p.setString(2,key);p.setInt(3,now);p.executeUpdate();}catch(SQLException e){getLogger().warning("Could not save quest: "+e.getMessage());}});
-        Player pl=Bukkit.getPlayer(id);if(pl!=null){showQuestBar(pl);if(old<max&&now>=max)pl.sendMessage(col("&b&lRULEX SMP &8» &aЗадание выполнено: &f"+q.getString("name",key)+" &7— открой /quests, чтобы забрать награду."));}
+        Player pl=Bukkit.getPlayer(id);if(pl!=null){if(old<max&&now>=max)pl.sendMessage(col("&b&lRULEX SMP &8» &aЗадание выполнено: &f"+q.getString("name",key)+" &7— открой /quests, чтобы забрать награду."));}
     }
     private String activeQuest(UUID id){
         ConfigurationSection qs=getConfig().getConfigurationSection("quests");
         if(qs==null)return null;
         for(String key:qs.getKeys(false))if(!claimedQuests.contains(id+":"+key))return key;
         return null;
-    }
-    private void showQuestBar(Player p){
-        UUID id=p.getUniqueId();
-        BossBar bar=questBars.computeIfAbsent(id,k->Bukkit.createBossBar("",BarColor.BLUE,BarStyle.SOLID));
-        String key=activeQuest(id);
-        if(key==null){
-            bar.setTitle(col("&b&lRULEX SMP &8» &aВсе задания выполнены!"));
-            bar.setProgress(1.0);
-        }else{
-            ConfigurationSection q=getConfig().getConfigurationSection("quests."+key);
-            int need=Math.max(1,q.getInt("amount",1));
-            int have=Math.min(need,progress.getOrDefault(id,Map.of()).getOrDefault(key,0));
-            bar.setTitle(col("&b&lЗАДАНИЕ &8» &f"+q.getString("name",key)+" &7"+have+"/"+need+" &8• &6+"+q.getLong("reward")+" coins"));
-            bar.setProgress(Math.max(0.0,Math.min(1.0,(double)have/need)));
-        }
-        bar.setColor(BarColor.BLUE);
-        bar.setStyle(BarStyle.SOLID);
-        if(!bar.getPlayers().contains(p))bar.addPlayer(p);
-        bar.setVisible(true);
     }
     private String col(String s){return ChatColor.translateAlternateColorCodes('&',s);}
     private ItemStack item(Material m,String name,String... lore){
@@ -115,13 +96,6 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         String[] lines={col("&8&m----------------"),col("&fИгрок: &b"+p.getName()),col("&fБаланс: &a"+balance(p.getUniqueId())+" coins"),col("&7 "),col("&bplay.rulexworld.ru"),col("&8&m----------------")};
         int score=lines.length;for(String line:lines){String unique=line;while(board.getEntries().contains(unique))unique+="§r";obj.getScore(unique).setScore(score--);}
         p.setScoreboard(board);
-    }
-    private void updateActionbar(Player p){
-        ConfigurationSection qs=getConfig().getConfigurationSection("quests");if(qs==null)return;
-        List<String> keys=new ArrayList<>(qs.getKeys(false));if(keys.isEmpty())return;
-        int idx=Math.floorMod((int)(System.currentTimeMillis()/5000),keys.size());String key=keys.get(idx);ConfigurationSection q=qs.getConfigurationSection(key);
-        int have=progress.getOrDefault(p.getUniqueId(),Map.of()).getOrDefault(key,0),need=q.getInt("amount",1);
-        p.sendActionBar(col("&bЗАДАНИЕ &8» &f"+q.getString("name",key)+" &7"+have+"/"+need+" &8| &a+"+q.getLong("reward")+" coins"));
     }
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
         String c=command.getName().toLowerCase(Locale.ROOT);
@@ -217,7 +191,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         int have=progress.getOrDefault(p.getUniqueId(),Map.of()).getOrDefault(key,0);
         if(have<q.getInt("amount",1)){p.sendMessage(col("&cЗадание ещё не выполнено."));return;}
         String marker=p.getUniqueId()+":"+key; if(claimedQuests.contains(marker)){p.sendMessage(col("&cНаграда уже получена."));return;}
-        claimedQuests.add(marker); try(PreparedStatement ps=db.prepareStatement("INSERT INTO quest_progress(uuid,quest,amount,claimed) VALUES(?,?,?,1) ON CONFLICT(uuid,quest) DO UPDATE SET amount=excluded.amount,claimed=1")){ps.setString(1,p.getUniqueId().toString());ps.setString(2,key);ps.setInt(3,have);ps.executeUpdate();}catch(SQLException ex){getLogger().severe("Quest claim save failed: "+ex.getMessage());claimedQuests.remove(marker);p.sendMessage(col("&cНе удалось сохранить награду."));return;} long reward=q.getLong("reward");setBalance(p.getUniqueId(),balance(p.getUniqueId())+reward);p.sendMessage(col("&aПолучено "+reward+" coins!"));showQuestBar(p);
+        claimedQuests.add(marker); try(PreparedStatement ps=db.prepareStatement("INSERT INTO quest_progress(uuid,quest,amount,claimed) VALUES(?,?,?,1) ON CONFLICT(uuid,quest) DO UPDATE SET amount=excluded.amount,claimed=1")){ps.setString(1,p.getUniqueId().toString());ps.setString(2,key);ps.setInt(3,have);ps.executeUpdate();}catch(SQLException ex){getLogger().severe("Quest claim save failed: "+ex.getMessage());claimedQuests.remove(marker);p.sendMessage(col("&cНе удалось сохранить награду."));return;} long reward=q.getLong("reward");setBalance(p.getUniqueId(),balance(p.getUniqueId())+reward);p.sendMessage(col("&aПолучено "+reward+" coins!"));
     }
     private void buy(Player p,String key){
         String category=null;for(String cat:categories)if(getConfig().contains("shop."+cat+"."+key)){category=cat;break;}if(category==null)return;
@@ -237,6 +211,41 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         List<Map.Entry<UUID,Long>> list=new ArrayList<>(balances.entrySet());list.sort(Map.Entry.<UUID,Long>comparingByValue().reversed());p.sendMessage(col("&b&lRULEX SMP &8» &fТоп балансов"));
         for(int i=0;i<Math.min(10,list.size());i++){OfflinePlayer op=Bukkit.getOfflinePlayer(list.get(i).getKey());p.sendMessage(col("&7"+(i+1)+". &f"+(op.getName()==null?"Unknown":op.getName())+" &8— &a"+list.get(i).getValue()+" coins"));}
     }
+
+    private final class QuestPlaceholders extends PlaceholderExpansion {
+        @Override public String getIdentifier() { return "rulexsmp"; }
+        @Override public String getAuthor() { return "B0DR0DEV"; }
+        @Override public String getVersion() { return RulexSMP.this.getDescription().getVersion(); }
+        @Override public boolean persist() { return true; }
+        @Override public String onRequest(OfflinePlayer offline, String params) {
+            if (offline == null || offline.getUniqueId() == null) return "";
+            UUID id = offline.getUniqueId();
+            String key = activeQuest(id);
+            if (key == null) return switch (params.toLowerCase(Locale.ROOT)) {
+                case "name" -> "Все задания выполнены";
+                case "progress" -> "0";
+                case "amount" -> "0";
+                case "reward" -> "0";
+                case "material" -> "minecraft:barrier";
+                case "percent" -> "100";
+                default -> null;
+            };
+            ConfigurationSection q = getConfig().getConfigurationSection("quests." + key);
+            if (q == null) return "";
+            int need = Math.max(1, q.getInt("amount", 1));
+            int have = Math.min(need, progress.getOrDefault(id, Map.of()).getOrDefault(key, 0));
+            return switch (params.toLowerCase(Locale.ROOT)) {
+                case "name" -> q.getString("name", key);
+                case "progress" -> Integer.toString(have);
+                case "amount" -> Integer.toString(need);
+                case "reward" -> Long.toString(q.getLong("reward"));
+                case "material" -> "minecraft:" + q.getString("display-material", q.getString("material", "paper").toLowerCase(Locale.ROOT)).toLowerCase(Locale.ROOT);
+                case "percent" -> Integer.toString((int) Math.round((double) have * 100.0 / need));
+                default -> null;
+            };
+        }
+    }
+
     private Set<String> questKeys(){ConfigurationSection qs=getConfig().getConfigurationSection("quests");return qs==null?Collections.emptySet():qs.getKeys(false);}
     @EventHandler public void onBreak(BlockBreakEvent e){
         Material m=e.getBlock().getType();
@@ -257,12 +266,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         Bukkit.getScheduler().runTaskLater(this,()->{
             if(!p.isOnline())return;
             updateSidebar(p);
-            showQuestBar(p);
-            updateActionbar(p);
+
         },20L);
     }
-    @EventHandler public void onQuit(PlayerQuitEvent e){
-        BossBar bar=questBars.remove(e.getPlayer().getUniqueId());
-        if(bar!=null)bar.removeAll();
-    }
+    @EventHandler public void onQuit(PlayerQuitEvent e){ /* HUD lifecycle is managed by BetterHud. */ }
 }
