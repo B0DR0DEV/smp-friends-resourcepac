@@ -18,12 +18,17 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scoreboard.*;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.plugin.messaging.PluginMessageListener;
+import java.nio.charset.StandardCharsets;
 import java.io.File;
 import java.sql.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-public final class RulexSMP extends JavaPlugin implements Listener, CommandExecutor {
+public final class RulexSMP extends JavaPlugin implements Listener, CommandExecutor, PluginMessageListener {
+    private static final String HUD_HANDSHAKE = "rulesmp:handshake";
+    private static final String HUD_QUEST = "rulesmp:quest";
+    private final Set<UUID> hudReady = ConcurrentHashMap.newKeySet();
     private Connection db;
     private final Map<UUID,Long> balances = new ConcurrentHashMap<>();
     private final Map<UUID,Map<String,Integer>> progress = new ConcurrentHashMap<>();
@@ -36,17 +41,21 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         saveDefaultConfig();
         try { openDatabase(); loadPlayers(); } catch (Exception ex) { getLogger().severe("Database startup failed: "+ex.getMessage()); getServer().getPluginManager().disablePlugin(this); return; }
         getServer().getPluginManager().registerEvents(this,this);
+        getServer().getMessenger().registerIncomingPluginChannel(this,HUD_HANDSHAKE,this);
+        getServer().getMessenger().registerOutgoingPluginChannel(this,HUD_QUEST);
         for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader")) {
             PluginCommand c=getCommand(cmd); if(c!=null)c.setExecutor(this);
         }
         long s=Math.max(20,getConfig().getLong("settings.sidebar-update-ticks",40));
-        sidebarTask=Bukkit.getScheduler().runTaskTimer(this,()->Bukkit.getOnlinePlayers().forEach(this::updateSidebar),20,s);
+        sidebarTask=Bukkit.getScheduler().runTaskTimer(this,()->Bukkit.getOnlinePlayers().forEach(p->{updateSidebar(p);sendQuestHud(p);}),20,s);
         Bukkit.getOnlinePlayers().forEach(this::showQuestBar);
         getLogger().info("RulexSMP enabled.");
     }
 
     @Override public void onDisable() {
         if(sidebarTask!=null)sidebarTask.cancel(); questBars.values().forEach(BossBar::removeAll);
+        getServer().getMessenger().unregisterIncomingPluginChannel(this,HUD_HANDSHAKE,this);
+        getServer().getMessenger().unregisterOutgoingPluginChannel(this,HUD_QUEST);
         if(db!=null)try{db.close();}catch(SQLException ignored){}
     }
 
@@ -81,16 +90,25 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         for(String key:qs.getKeys(false))if(!claimedQuests.contains(id+":"+key))return key;
         return null;
     }
-    private void showQuestBar(Player p){
-        UUID id=p.getUniqueId();
-        BossBar bar=questBars.computeIfAbsent(id,k->Bukkit.createBossBar("",BarColor.BLUE,BarStyle.SOLID));
-        String key=activeQuest(id);
-        if(key==null){bar.setTitle(col("&aВсе задания выполнены!"));bar.setProgress(1.0);bar.addPlayer(p);return;}
-        ConfigurationSection q=getConfig().getConfigurationSection("quests."+key);
-        int need=Math.max(1,q.getInt("amount",1));
-        int have=progress.getOrDefault(id,Map.of()).getOrDefault(key,0);
-        bar.setTitle(col("&bЗАДАНИЕ &8» &f"+q.getString("name",key)+" &7"+have+"/"+need));
-        bar.setProgress(Math.max(0,Math.min(1,(double)have/need)));bar.addPlayer(p);
+    private void showQuestBar(Player p){ sendQuestHud(p); }
+    private void sendQuestHud(Player p){
+        if(!hudReady.contains(p.getUniqueId()))return;
+        String key=activeQuest(p.getUniqueId());
+        String payload;
+        if(key==null) payload="DONE";
+        else {
+            ConfigurationSection q=getConfig().getConfigurationSection("quests."+key);
+            int need=Math.max(1,q.getInt("amount",1));
+            int have=progress.getOrDefault(p.getUniqueId(),Map.of()).getOrDefault(key,0);
+            String material=q.getString("display-material",q.getString("material",q.getString("entity","PAPER")));
+            payload=key+"\t"+q.getString("name",key)+"\t"+material+"\t"+have+"\t"+need+"\t"+q.getLong("reward");
+        }
+        p.sendPluginMessage(this,HUD_QUEST,payload.getBytes(StandardCharsets.UTF_8));
+    }
+    @Override public void onPluginMessageReceived(String channel, Player player, byte[] message){
+        if(!HUD_HANDSHAKE.equals(channel))return;
+        hudReady.add(player.getUniqueId());
+        sendQuestHud(player);
     }
     private String col(String s){return ChatColor.translateAlternateColorCodes('&',s);}
     private ItemStack item(Material m,String name,String... lore){
@@ -212,5 +230,16 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     @EventHandler public void onKill(EntityDeathEvent e){Player p=e.getEntity().getKiller();if(p==null)return;String type=e.getEntity().getType().name();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("kill".equalsIgnoreCase(s.getString("type"))&&s.getString("entity","").equalsIgnoreCase(type))addProgress(p.getUniqueId(),q,1);}}
     @EventHandler public void onCraft(CraftItemEvent e){if(!(e.getWhoClicked() instanceof Player p))return;String mat=e.getRecipe().getResult().getType().name();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("craft".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(mat))addProgress(p.getUniqueId(),q,e.isShiftClick()?(e.getCurrentItem()==null?1:e.getCurrentItem().getAmount()):1);}}
     @EventHandler public void onFish(PlayerFishEvent e){if(e.getState()!=PlayerFishEvent.State.CAUGHT_FISH||!(e.getCaught() instanceof Item item))return;String mat=item.getItemStack().getType().name();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("fish".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(mat))addProgress(e.getPlayer().getUniqueId(),q,item.getItemStack().getAmount());}}
-    @EventHandler public void onJoin(PlayerJoinEvent e){Bukkit.getScheduler().runTaskLater(this,()->{updateSidebar(e.getPlayer());showQuestBar(e.getPlayer());},20);}
+    @EventHandler public void onJoin(PlayerJoinEvent e){
+        Player p=e.getPlayer();
+        Bukkit.getScheduler().runTaskLater(this,()->{
+            if(!p.isOnline())return;
+            if(!hudReady.contains(p.getUniqueId())){
+                p.kickPlayer(col("&cДля входа требуется обязательный RULEX SMP HUD мод\n&7Установи клиентский мод для Minecraft 1.21.11 и Fabric."));
+                return;
+            }
+            updateSidebar(p);sendQuestHud(p);
+        },100L);
+    }
+    @EventHandler public void onQuit(PlayerQuitEvent e){hudReady.remove(e.getPlayer().getUniqueId());}
 }
