@@ -103,7 +103,14 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             String material=q.getString("display-material",q.getString("material",q.getString("entity","PAPER")));
             payload=key+"\t"+q.getString("name",key)+"\t"+material+"\t"+have+"\t"+need+"\t"+q.getLong("reward");
         }
-        p.sendPluginMessage(this,HUD_QUEST,payload.getBytes(StandardCharsets.UTF_8));
+        p.sendPluginMessage(this,HUD_QUEST,encodePayload(payload));
+    }
+    private byte[] encodePayload(String value){
+        byte[] raw=value.getBytes(StandardCharsets.UTF_8);
+        java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream(raw.length+5);
+        int n=raw.length;
+        while((n & ~0x7F)!=0){out.write((n & 0x7F)|0x80);n >>>= 7;}
+        out.write(n);out.writeBytes(raw);return out.toByteArray();
     }
     @Override public void onPluginMessageReceived(String channel, Player player, byte[] message){
         if(!HUD_HANDSHAKE.equals(channel))return;
