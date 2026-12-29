@@ -106,7 +106,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
                 int lower = (i - 1) * 10;
                 int upper = i * 10;
                 layout.append("    ").append(slot++).append(":\n      name: rulexsmp_bar_").append(upper)
-                    .append("\n      x: 104\n      y: 65\n      conditions:\n        1:\n          first: \"papi:rulexsmp_percent\"\n          second: ").append(lower).append("\n          operation: \">\"\n        2:\n          first: \"papi:rulexsmp_percent\"\n          second: ").append(upper).append("\n          operation: \"<=\"\n");
+                    .append("\n      x: 104\n      y: 65\n      conditions:\n        1:\n          first: \"(number)papi:rulexsmp_percent\"\n          second: ").append(lower).append("\n          operation: \">\"\n        2:\n          first: \"papi:rulexsmp_percent\"\n          second: ").append(upper).append("\n          operation: \"<=\"\n");
             }
             layout.append("  texts:\n    1:\n      name: rulexsmp_quest_font\n      pattern: \"ЗАДАНИЕ\"\n      x: 61\n      y: 14\n      scale: 0.72\n      color: \"#5DEBFF\"\n      align: left\n");
             layout.append("    2:\n      name: rulexsmp_quest_font\n      pattern: \"[papi:rulexsmp_name]\"\n      x: 61\n      y: 31\n      scale: 1.12\n      color: \"#F2FAFF\"\n      align: left\n");
