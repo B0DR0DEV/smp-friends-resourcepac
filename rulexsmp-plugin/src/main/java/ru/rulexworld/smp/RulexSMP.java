@@ -70,7 +70,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         int max=q.getInt("amount",1), old=map.getOrDefault(key,0); if(old>=max)return;
         int now=Math.min(max,old+amount); map.put(key,now);
         Bukkit.getScheduler().runTaskAsynchronously(this,()->{try(PreparedStatement p=db.prepareStatement("INSERT INTO quest_progress(uuid,quest,amount,claimed) VALUES(?,?,?,0) ON CONFLICT(uuid,quest) DO UPDATE SET amount=excluded.amount")){p.setString(1,id.toString());p.setString(2,key);p.setInt(3,now);p.executeUpdate();}catch(SQLException e){getLogger().warning("Could not save quest: "+e.getMessage());}});
-        if(old<max&&now>=max){Player pl=Bukkit.getPlayer(id);if(pl!=null)pl.sendMessage(col("&b&lRULEX SMP &8» &aЗадание выполнено: &f"+q.getString("name",key)+" &7— открой /quests, чтобы забрать награду."));}
+        Player pl=Bukkit.getPlayer(id);if(pl!=null){showQuestBar(pl);if(old<max&&now>=max)pl.sendMessage(col("&b&lRULEX SMP &8» &aЗадание выполнено: &f"+q.getString("name",key)+" &7— открой /quests, чтобы забрать награду."));}
     }
     private String activeQuest(UUID id){
         ConfigurationSection qs=getConfig().getConfigurationSection("quests");
@@ -142,7 +142,9 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         if(e.getRawSlot()==49)p.closeInventory();
     }
     private void claimQuest(Player p,String key){
-        ConfigurationSection q=getConfig().getConfigurationSection("quests."+key);if(q==null)return;int have=progress.getOrDefault(p.getUniqueId(),Map.of()).getOrDefault(key,0);
+        ConfigurationSection q=getConfig().getConfigurationSection("quests."+key);if(q==null)return;
+        if(!key.equals(activeQuest(p.getUniqueId()))){p.sendMessage(col("&cЭто задание пока закрыто."));return;}
+        int have=progress.getOrDefault(p.getUniqueId(),Map.of()).getOrDefault(key,0);
         if(have<q.getInt("amount",1)){p.sendMessage(col("&cЗадание ещё не выполнено."));return;}
         String marker=p.getUniqueId()+":"+key; if(claimedQuests.contains(marker)){p.sendMessage(col("&cНаграда уже получена."));return;}
         claimedQuests.add(marker); try(PreparedStatement ps=db.prepareStatement("INSERT INTO quest_progress(uuid,quest,amount,claimed) VALUES(?,?,?,1) ON CONFLICT(uuid,quest) DO UPDATE SET amount=excluded.amount,claimed=1")){ps.setString(1,p.getUniqueId().toString());ps.setString(2,key);ps.setInt(3,have);ps.executeUpdate();}catch(SQLException ex){getLogger().severe("Quest claim save failed: "+ex.getMessage());claimedQuests.remove(marker);p.sendMessage(col("&cНе удалось сохранить награду."));return;} long reward=q.getLong("reward");setBalance(p.getUniqueId(),balance(p.getUniqueId())+reward);p.sendMessage(col("&aПолучено "+reward+" coins!"));
