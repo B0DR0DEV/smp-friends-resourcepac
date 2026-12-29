@@ -8,6 +8,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: rulexsmp-release
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -44,7 +47,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create V2 rulexsmp-plugin/target/RulexSMP-1.0.0.jar RULEX_SMP_Resource_Pack_1.21.11.zip --title "RULEX SMP v2" --notes "Paper 1.21.11 / Java 21. Includes sequential quests, persistent progress, shop, economy, guaranteed upgrader, and the rebranded resource pack."
+          gh release view V2 >/dev/null 2>&1 || gh release create V2 --title "RULEX SMP v2" --notes "Paper 1.21.11 / Java 21. Includes sequential quests, persistent progress, shop, economy, guaranteed upgrader, and the rebranded resource pack."
+          gh release upload V2 rulexsmp-plugin/target/RulexSMP-1.0.0.jar RULEX_SMP_Resource_Pack_1.21.11.zip --clobber
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
