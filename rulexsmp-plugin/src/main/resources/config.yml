@@ -1,0 +1,73 @@
+settings:
+  sidebar-update-ticks: 40
+  actionbar-update-ticks: 60
+  starting-coins: 0
+  currency-name: coins
+shop:
+  armor:
+    diamond_helmet: 4500
+    diamond_chestplate: 7000
+    diamond_leggings: 6000
+    diamond_boots: 4000
+    netherite_helmet: 12000
+    netherite_chestplate: 20000
+    netherite_leggings: 17000
+    netherite_boots: 11000
+  weapons:
+    diamond_sword: 5000
+    netherite_sword: 15000
+    bow: 1800
+    crossbow: 2500
+    trident: 18000
+  pickaxes:
+    iron_pickaxe: 800
+    diamond_pickaxe: 2000
+    netherite_pickaxe: 8000
+  misc:
+    golden_apple: 350
+    ender_pearl: 120
+    experience_bottle: 90
+    totem_of_undying: 12000
+quests:
+  mine_coal:
+    type: mine
+    material: COAL_ORE
+    amount: 150
+    reward: 650
+    name: Угольный разгон
+  mine_iron:
+    type: mine
+    material: IRON_ORE
+    amount: 80
+    reward: 900
+    name: Железная жила
+  mine_diamond:
+    type: mine
+    material: DIAMOND_ORE
+    amount: 25
+    reward: 2500
+    name: Алмазная охота
+  kill_zombie:
+    type: kill
+    entity: ZOMBIE
+    amount: 50
+    reward: 800
+    name: Ночная зачистка
+  kill_skeleton:
+    type: kill
+    entity: SKELETON
+    amount: 35
+    reward: 1000
+    name: Точный стрелок
+  craft_iron:
+    type: craft
+    material: IRON_INGOT
+    amount: 32
+    reward: 700
+    name: Мастер кузни
+  fish:
+    type: fish
+    material: COD
+    amount: 20
+    reward: 900
+    name: Рыбацкий улов

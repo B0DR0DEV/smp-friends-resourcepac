@@ -1,0 +1,21 @@
+name: RulexSMP
+version: 1.0.0
+main: ru.rulexworld.smp.RulexSMP
+api-version: '1.21'
+author: RulexWorld
+description: Economy, quests, shop and sidebar for RULEX SMP
+commands:
+  balance:
+    aliases: [bal, money]
+    description: Show your coins balance
+  shop:
+    description: Open the RULEX SMP shop
+  quests:
+    aliases: [quest]
+    description: View quests and leaderboard
+  rulesmp:
+    description: RulexSMP administration
+    permission: rulexsmp.admin
+permissions:
+  rulexsmp.admin:
+    default: op
