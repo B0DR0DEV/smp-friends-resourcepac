@@ -32,6 +32,7 @@ quests:
   mine_coal:
     type: mine
     material: COAL_ORE
+    display-material: COAL
     amount: 150
     reward: 650
     name: Угольный разгон
