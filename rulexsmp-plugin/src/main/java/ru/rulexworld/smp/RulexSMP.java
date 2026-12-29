@@ -72,6 +72,23 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         Bukkit.getScheduler().runTaskAsynchronously(this,()->{try(PreparedStatement p=db.prepareStatement("INSERT INTO quest_progress(uuid,quest,amount,claimed) VALUES(?,?,?,0) ON CONFLICT(uuid,quest) DO UPDATE SET amount=excluded.amount")){p.setString(1,id.toString());p.setString(2,key);p.setInt(3,now);p.executeUpdate();}catch(SQLException e){getLogger().warning("Could not save quest: "+e.getMessage());}});
         if(old<max&&now>=max){Player pl=Bukkit.getPlayer(id);if(pl!=null)pl.sendMessage(col("&b&lRULEX SMP &8» &aЗадание выполнено: &f"+q.getString("name",key)+" &7— открой /quests, чтобы забрать награду."));}
     }
+    private String activeQuest(UUID id){
+        ConfigurationSection qs=getConfig().getConfigurationSection("quests");
+        if(qs==null)return null;
+        for(String key:qs.getKeys(false))if(!claimedQuests.contains(id+":"+key))return key;
+        return null;
+    }
+    private void showQuestBar(Player p){
+        UUID id=p.getUniqueId();
+        BossBar bar=questBars.computeIfAbsent(id,k->Bukkit.createBossBar("",BarColor.BLUE,BarStyle.SOLID));
+        String key=activeQuest(id);
+        if(key==null){bar.setTitle(col("&aВсе задания выполнены!"));bar.setProgress(1.0);bar.addPlayer(p);return;}
+        ConfigurationSection q=getConfig().getConfigurationSection("quests."+key);
+        int need=Math.max(1,q.getInt("amount",1));
+        int have=progress.getOrDefault(id,Map.of()).getOrDefault(key,0);
+        bar.setTitle(col("&bЗАДАНИЕ &8» &f"+q.getString("name",key)+" &7"+have+"/"+need));
+        bar.setProgress(Math.max(0,Math.min(1,(double)have/need)));bar.addPlayer(p);
+    }
     private String col(String s){return ChatColor.translateAlternateColorCodes('&',s);}
     private ItemStack item(Material m,String name,String... lore){
         ItemStack it=new ItemStack(m);ItemMeta meta=it.getItemMeta();meta.setDisplayName(col(name));
