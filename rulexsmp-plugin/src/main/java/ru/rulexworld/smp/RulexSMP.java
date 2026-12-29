@@ -128,8 +128,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private void claimQuest(Player p,String key){
         ConfigurationSection q=getConfig().getConfigurationSection("quests."+key);if(q==null)return;int have=progress.getOrDefault(p.getUniqueId(),Map.of()).getOrDefault(key,0);
         if(have<q.getInt("amount",1)){p.sendMessage(col("&cЗадание ещё не выполнено."));return;}
-        String marker=p.getUniqueId()+":"+key; if(lastQuest.containsKey(p.getUniqueId())&&lastQuest.get(p.getUniqueId()).equals(key+"#claimed")){p.sendMessage(col("&cНаграда уже получена."));return;}
-        lastQuest.put(p.getUniqueId(),key+"#claimed");long reward=q.getLong("reward");setBalance(p.getUniqueId(),balance(p.getUniqueId())+reward);p.sendMessage(col("&aПолучено "+reward+" coins!"));
+        String marker=p.getUniqueId()+":"+key; if(claimedQuests.contains(marker)){p.sendMessage(col("&cНаграда уже получена."));return;}
+        claimedQuests.add(marker); try(PreparedStatement ps=connection.prepareStatement("UPDATE quest_progress SET claimed=1 WHERE uuid=? AND quest=?")){ps.setString(1,p.getUniqueId().toString());ps.setString(2,key);ps.executeUpdate();}catch(SQLException ex){getLogger().severe("Quest claim save failed: "+ex.getMessage());claimedQuests.remove(marker);p.sendMessage(col("&cНе удалось сохранить награду."));return;} long reward=q.getLong("reward");setBalance(p.getUniqueId(),balance(p.getUniqueId())+reward);p.sendMessage(col("&aПолучено "+reward+" coins!"));
     }
     private void buy(Player p,String key){
         String category=null;for(String cat:categories)if(getConfig().contains("shop."+cat+"."+key)){category=cat;break;}if(category==null)return;
