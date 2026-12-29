@@ -27,24 +27,23 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private final Set<String> claimedQuests = ConcurrentHashMap.newKeySet();
     private final Map<UUID,Integer> shopPages = new ConcurrentHashMap<>();
     private final String[] categories = {"armor","weapons","pickaxes","misc"};
-    private BukkitTask sidebarTask, actionTask;
+    private BukkitTask sidebarTask; private final Map<UUID,BossBar> questBars = new ConcurrentHashMap<>();
 
     @Override public void onEnable() {
         saveDefaultConfig();
         try { openDatabase(); loadPlayers(); } catch (Exception ex) { getLogger().severe("Database startup failed: "+ex.getMessage()); getServer().getPluginManager().disablePlugin(this); return; }
         getServer().getPluginManager().registerEvents(this,this);
-        for (String cmd : List.of("balance","shop","quests","rulesmp")) {
+        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader")) {
             PluginCommand c=getCommand(cmd); if(c!=null)c.setExecutor(this);
         }
         long s=Math.max(20,getConfig().getLong("settings.sidebar-update-ticks",40));
-        long a=Math.max(20,getConfig().getLong("settings.actionbar-update-ticks",60));
         sidebarTask=Bukkit.getScheduler().runTaskTimer(this,()->Bukkit.getOnlinePlayers().forEach(this::updateSidebar),20,s);
-        actionTask=Bukkit.getScheduler().runTaskTimer(this,()->Bukkit.getOnlinePlayers().forEach(this::updateActionbar),30,a);
+        Bukkit.getOnlinePlayers().forEach(this::showQuestBar);
         getLogger().info("RulexSMP enabled.");
     }
 
     @Override public void onDisable() {
-        if(sidebarTask!=null)sidebarTask.cancel(); if(actionTask!=null)actionTask.cancel();
+        if(sidebarTask!=null)sidebarTask.cancel(); questBars.values().forEach(BossBar::removeAll);
         if(db!=null)try{db.close();}catch(SQLException ignored){}
     }
 
@@ -66,7 +65,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         Bukkit.getScheduler().runTaskAsynchronously(this,()->{try(PreparedStatement p=db.prepareStatement("INSERT INTO players(uuid,coins) VALUES(?,?) ON CONFLICT(uuid) DO UPDATE SET coins=excluded.coins")){p.setString(1,id.toString());p.setLong(2,v);p.executeUpdate();}catch(SQLException e){getLogger().warning("Could not save balance: "+e.getMessage());}});
     }
     private void addProgress(UUID id,String key,int amount){
-        ConfigurationSection q=getConfig().getConfigurationSection("quests."+key); if(q==null)return;
+        ConfigurationSection q=getConfig().getConfigurationSection("quests."+key); if(q==null||!key.equals(activeQuest(id)))return;
         Map<String,Integer> map=progress.computeIfAbsent(id,k->new ConcurrentHashMap<>());
         int max=q.getInt("amount",1), old=map.getOrDefault(key,0); if(old>=max)return;
         int now=Math.min(max,old+amount); map.put(key,now);
