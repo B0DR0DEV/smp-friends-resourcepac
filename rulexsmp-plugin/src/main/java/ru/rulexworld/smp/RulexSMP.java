@@ -130,6 +130,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             if (!bh.contains("minecraft-jar-version")) bh.set("minecraft-jar-version", "bukkit");
             if (!bh.contains("load-minecraft-default-textures")) bh.set("load-minecraft-default-textures", true);
             if (!bh.contains("included-minecraft-list")) bh.set("included-minecraft-list", List.of("block", "item"));
+            File existingPack = new File(betterHud.getParentFile(), "RULEX_SMP_Challenger_Edition_V4_1.21.11.zip");
+            if (existingPack.isFile()) bh.set("merge-other-folders", List.of(existingPack.getName()));
             bh.save(configFile);
             getLogger().info("Prepared the permanent RulexSMP quest card for BetterHud.");
         } catch (Exception ex) {
