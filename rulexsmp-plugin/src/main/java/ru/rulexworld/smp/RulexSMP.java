@@ -39,7 +39,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private final Map<UUID,Map<String,Integer>> progress = new ConcurrentHashMap<>();
     private final Set<String> claimedQuests = ConcurrentHashMap.newKeySet();
     private final Map<UUID,Integer> shopPages = new ConcurrentHashMap<>();
-    private final String[] categories = {"armor","weapons","pickaxes","misc"};
+    private final Map<UUID,String> shopCategories = new ConcurrentHashMap<>();
+    private final String[] categories = {"blocks","ores","armor","weapons","tools","food","mob_drops","misc"};
     private BukkitTask sidebarTask;
 
     @Override public void onEnable() {
@@ -325,49 +326,62 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         openUpgrader(p);
     }
     private void openShop(Player p,String category){
-        int page=Arrays.asList(categories).indexOf(category);if(page<0)page=0;shopPages.put(p.getUniqueId(),page);
+        if(!Arrays.asList(categories).contains(category))category=categories[0];
+        shopCategories.put(p.getUniqueId(),category);
+        int page=shopPages.getOrDefault(p.getUniqueId(),0);
+        List<Material> entries=shopMaterials(category);
+        int pages=Math.max(1,(entries.size()+27)/28);
+        page=Math.max(0,Math.min(page,pages-1));shopPages.put(p.getUniqueId(),page);
         Inventory inv=Bukkit.createInventory(null,54,col("&0✦ RULEX SMP &8/ &bМАГАЗИН"));
-        Material pane=Material.BLACK_STAINED_GLASS_PANE;
-        for(int slot=0;slot<9;slot++)inv.setItem(slot,item(pane," "));
-        for(int slot=36;slot<54;slot++)inv.setItem(slot,item(pane," "));
-        inv.setItem(4,item(Material.NETHER_STAR,"&b&lRULEX MARKET","&8━━━━━━━━━━━━━━━━","&7Выбери предмет и нажми для покупки.","&7Баланс: &a"+balance(p.getUniqueId())+" coins","&8━━━━━━━━━━━━━━━━"));
-        Material[] icons={Material.DIAMOND_CHESTPLATE,Material.DIAMOND_SWORD,Material.DIAMOND_PICKAXE,Material.ENDER_PEARL};
-        for(int i=0;i<4;i++){
-            boolean selected=i==page;
-            inv.setItem(45+i,item(selected?Material.CYAN_STAINED_GLASS_PANE:icons[i],(selected?"&b&l◆ ":"&7")+categoryName(categories[i]),selected?"&aТекущий раздел":"&8Нажми, чтобы открыть раздел"));
+        for(int slot=0;slot<54;slot++)inv.setItem(slot,item(Material.BLACK_STAINED_GLASS_PANE," "));
+        inv.setItem(4,item(Material.NETHER_STAR,"&b&lRULEX MARKET","&8━━━━━━━━━━━━━━━━","&7Предметов в каталоге: &f"+entries.size(),"&7Баланс: &a"+balance(p.getUniqueId())+" coins","&7Страница: &f"+(page+1)+"&7/&f"+pages));
+        for(int k=0;k<categories.length;k++){
+            boolean selected=categories[k].equals(category);
+            Material icon=switch(categories[k]){
+                case "blocks"->Material.BRICKS;case "ores"->Material.DIAMOND;case "armor"->Material.DIAMOND_CHESTPLATE;case "weapons"->Material.DIAMOND_SWORD;
+                case "tools"->Material.DIAMOND_PICKAXE;case "food"->Material.GOLDEN_CARROT;case "mob_drops"->Material.ROTTEN_FLESH;default->Material.ENDER_PEARL;
+            };
+            inv.setItem(45+k,item(selected?Material.LIGHT_BLUE_STAINED_GLASS_PANE:icon,(selected?"&b&l◆ ":"&7")+categoryName(categories[k]),"&8Нажми, чтобы открыть"));
         }
-        ConfigurationSection sec=getConfig().getConfigurationSection("shop."+category);
-        if(sec!=null){int slot=10;for(String raw:sec.getKeys(false)){if(slot>43)break;Material m=Material.matchMaterial(raw.toUpperCase(Locale.ROOT));if(m==null)continue;
-            inv.setItem(slot,item(m,"&f&l"+pretty(raw),"&8━━━━━━━━━━━━","&7Цена: &b&l"+sec.getLong(raw)+" coins","&a▶ Нажми, чтобы купить","&8━━━━━━━━━━━━","&0buy:"+raw));
-            slot++;if(slot%9==8)slot+=2;
-        }}
-        inv.setItem(49,item(Material.BARRIER,"&cЗакрыть магазин"));
-        p.openInventory(inv);
+        int from=page*28,to=Math.min(entries.size(),from+28),slot=10;
+        for(int k=from;k<to;k++){while(slot%9==0||slot%9==8)slot++;Material m=entries.get(k);long price=shopPrice(m);
+            inv.setItem(slot,item(m,"&f&l"+pretty(m.name().toLowerCase(Locale.ROOT)),"&8━━━━━━━━━━━━","&7Цена: &b&l"+price+" coins","&a▶ Нажми, чтобы купить","&8━━━━━━━━━━━━","&0buy:"+m.name().toLowerCase(Locale.ROOT)));slot++;}
+        inv.setItem(0,item(Material.ARROW,"&b← Назад","&7Предыдущая страница","&0shop_prev"));
+        inv.setItem(8,item(Material.ARROW,"&bВперёд →","&7Следующая страница","&0shop_next"));
+        inv.setItem(53,item(Material.BARRIER,"&cЗакрыть магазин"));p.openInventory(inv);
     }
-    private String categoryName(String s){return switch(s){case "armor"->"Броня";case "weapons"->"Оружие";case "pickaxes"->"Кирки";default->"Разное";};}
+    private List<Material> shopMaterials(String category){
+        List<Material> result=new ArrayList<>();
+        for(Material m:Material.values()){if(!m.isItem()||m.isAir()||isBlockedShopItem(m))continue;String n=m.name();
+            boolean match=switch(category){
+                case "blocks"->m.isBlock()&&!isOre(n)&&!isEquipment(n)&&!isFood(n);
+                case "ores"->isOre(n);
+                case "armor"->n.endsWith("_HELMET")||n.endsWith("_CHESTPLATE")||n.endsWith("_LEGGINGS")||n.endsWith("_BOOTS")||n.equals("ELYTRA")||n.equals("SHIELD");
+                case "weapons"->n.endsWith("_SWORD")||n.equals("BOW")||n.equals("CROSSBOW")||n.equals("TRIDENT")||n.equals("MACE")||n.equals("ARROW")||n.equals("SPECTRAL_ARROW")||n.equals("TIPPED_ARROW");
+                case "tools"->n.endsWith("_PICKAXE")||n.endsWith("_AXE")||n.endsWith("_SHOVEL")||n.endsWith("_HOE")||n.equals("SHEARS")||n.equals("FISHING_ROD")||n.equals("FLINT_AND_STEEL")||n.equals("COMPASS")||n.equals("CLOCK")||n.equals("SPYGLASS");
+                case "food"->isFood(n);
+                case "mob_drops"->n.contains("ROTTEN_FLESH")||n.contains("BONE")||n.contains("STRING")||n.contains("GUNPOWDER")||n.contains("ENDER_PEARL")||n.contains("SLIME_BALL")||n.contains("BLAZE_ROD")||n.contains("GHAST_TEAR")||n.contains("PHANTOM_MEMBRANE")||n.contains("PRISMARINE_SHARD")||n.contains("SHULKER_SHELL");
+                default->!m.isBlock()&&!isOre(n)&&!isEquipment(n)&&!isFood(n);
+            };if(match)result.add(m);
+        }result.sort(Comparator.comparing(Material::name));return result;
+    }
+    private boolean isBlockedShopItem(Material m){String n=m.name();return n.contains("COMMAND_BLOCK")||n.equals("BEDROCK")||n.equals("BARRIER")||n.equals("STRUCTURE_VOID")||n.equals("JIGSAW")||n.equals("STRUCTURE_BLOCK")||n.equals("LIGHT")||n.equals("DEBUG_STICK")||n.equals("KNOWLEDGE_BOOK")||n.equals("SPAWNER")||n.equals("END_PORTAL_FRAME")||n.equals("REINFORCED_DEEPSLATE")||n.equals("PLAYER_HEAD")||n.equals("PLAYER_WALL_HEAD")||n.equals("VAULT")||n.equals("TRIAL_SPAWNER");}
+    private boolean isOre(String n){return n.contains("ORE")||n.startsWith("RAW_")||n.endsWith("_INGOT")||n.endsWith("_NUGGET")||n.equals("DIAMOND")||n.equals("EMERALD")||n.equals("LAPIS_LAZULI")||n.equals("QUARTZ")||n.equals("AMETHYST_SHARD");}
+    private boolean isFood(String n){return n.equals("APPLE")||n.contains("GOLDEN_APPLE")||n.equals("BREAD")||n.equals("COOKIE")||n.equals("CAKE")||n.equals("PUMPKIN_PIE")||n.endsWith("_MEAT")||n.endsWith("_CHOP")||n.endsWith("_FISH")||n.equals("COD")||n.equals("SALMON")||n.equals("TROPICAL_FISH")||n.equals("PUFFERFISH")||n.equals("CARROT")||n.equals("GOLDEN_CARROT")||n.equals("POTATO")||n.equals("BAKED_POTATO")||n.equals("BEETROOT")||n.equals("BEETROOT_SOUP")||n.equals("MUSHROOM_STEW")||n.equals("RABBIT_STEW")||n.equals("MELON_SLICE")||n.equals("SWEET_BERRIES")||n.equals("GLOW_BERRIES")||n.equals("CHORUS_FRUIT")||n.equals("HONEY_BOTTLE")||n.equals("MILK_BUCKET")||n.equals("ROTTEN_FLESH");}
+    private boolean isEquipment(String n){return n.endsWith("_HELMET")||n.endsWith("_CHESTPLATE")||n.endsWith("_LEGGINGS")||n.endsWith("_BOOTS")||n.endsWith("_SWORD")||n.endsWith("_PICKAXE")||n.endsWith("_AXE")||n.endsWith("_SHOVEL")||n.endsWith("_HOE");}
+    private long shopPrice(Material m){String n=m.name();long base=80;if(n.contains("NETHERITE")||n.contains("ELYTRA")||n.contains("TOTEM"))base=12000;else if(n.contains("DIAMOND")||n.contains("ANCIENT_DEBRIS")||n.contains("TRIDENT")||n.contains("MACE"))base=2500;else if(n.contains("GOLD")||n.contains("EMERALD")||n.contains("ENDER"))base=900;else if(n.contains("IRON")||n.contains("COPPER")||n.contains("LAPIS"))base=350;else if(n.contains("WOOD")||n.contains("STONE")||n.contains("DIRT")||n.contains("SAND"))base=25;if(n.contains("ENCHANTED")||n.contains("TOTEM")||n.contains("HEART_OF_THE_SEA"))base*=3;return base;}
+    private String categoryName(String s){return switch(s){case "blocks"->"Блоки";case "ores"->"Руды";case "armor"->"Броня";case "weapons"->"Оружие";case "tools"->"Инструменты";case "food"->"Еда";case "mob_drops"->"Дроп";default->"Разное";};}
     private String pretty(String s){String[] a=s.split("_");StringJoiner j=new StringJoiner(" ");for(String x:a)j.add(Character.toUpperCase(x.charAt(0))+x.substring(1));return j.toString();}
     @EventHandler public void onClick(InventoryClickEvent e){
         if(!(e.getWhoClicked() instanceof Player p))return;String title=ChatColor.stripColor(e.getView().getTitle());if(title==null||!title.contains("RULEX SMP"))return;
         e.setCancelled(true);ItemStack it=e.getCurrentItem();if(it==null||!it.hasItemMeta())return;List<String> lore=it.getItemMeta().getLore();if(lore==null)return;
-        for(String l:lore){String clean=ChatColor.stripColor(l);if(clean.startsWith("quest:")){String key=clean.substring(6);claimQuest(p,key);openQuests(p);return;}if(clean.startsWith("upgrade:")){applyUpgrade(p,clean.substring(8));return;}if(clean.startsWith("buy:")){buy(p,clean.substring(4));return;}}
-        if(title.contains("Магазин")&&e.getRawSlot()>=45&&e.getRawSlot()<=48){openShop(p,categories[e.getRawSlot()-45]);return;}
-        if(e.getRawSlot()==49)p.closeInventory();
+        for(String l:lore){String clean=ChatColor.stripColor(l);if(clean.startsWith("quest:")){claimQuest(p,clean.substring(6));openQuests(p);return;}if(clean.startsWith("upgrade:")){applyUpgrade(p,clean.substring(8));return;}if(clean.startsWith("buy:")){buy(p,clean.substring(4));return;}
+            if(clean.equals("shop_prev")){shopPages.merge(p.getUniqueId(),-1,Integer::sum);openShop(p,shopCategories.getOrDefault(p.getUniqueId(),categories[0]));return;}
+            if(clean.equals("shop_next")){shopPages.merge(p.getUniqueId(),1,Integer::sum);openShop(p,shopCategories.getOrDefault(p.getUniqueId(),categories[0]));return;}}
+        if(title.contains("Магазин")&&e.getRawSlot()>=45&&e.getRawSlot()<45+categories.length){shopPages.put(p.getUniqueId(),0);openShop(p,categories[e.getRawSlot()-45]);return;}
+        if(e.getRawSlot()==53)p.closeInventory();
     }
-    private void claimQuest(Player p,String key){
-        ConfigurationSection q=getConfig().getConfigurationSection("quests."+key);if(q==null)return;
-        if(!key.equals(activeQuest(p.getUniqueId()))){p.sendMessage(col("&cЭто задание пока закрыто."));return;}
-        int have=progress.getOrDefault(p.getUniqueId(),Map.of()).getOrDefault(key,0);
-        if(have<q.getInt("amount",1)){p.sendMessage(col("&cЗадание ещё не выполнено."));return;}
-        String marker=p.getUniqueId()+":"+key; if(claimedQuests.contains(marker)){p.sendMessage(col("&cНаграда уже получена."));return;}
-        claimedQuests.add(marker); try(PreparedStatement ps=db.prepareStatement("INSERT INTO quest_progress(uuid,quest,amount,claimed) VALUES(?,?,?,1) ON CONFLICT(uuid,quest) DO UPDATE SET amount=excluded.amount,claimed=1")){ps.setString(1,p.getUniqueId().toString());ps.setString(2,key);ps.setInt(3,have);ps.executeUpdate();}catch(SQLException ex){getLogger().severe("Quest claim save failed: "+ex.getMessage());claimedQuests.remove(marker);p.sendMessage(col("&cНе удалось сохранить награду."));return;} long reward=q.getLong("reward");setBalance(p.getUniqueId(),balance(p.getUniqueId())+reward);p.sendMessage(col("&aПолучено "+reward+" coins!"));
-    }
-    private void buy(Player p,String key){
-        String category=null;for(String cat:categories)if(getConfig().contains("shop."+cat+"."+key)){category=cat;break;}if(category==null)return;
-        long price=getConfig().getLong("shop."+category+"."+key);if(balance(p.getUniqueId())<price){p.sendMessage(col("&cНедостаточно coins. Нужно: "+price));return;}
-        Material mat=Material.matchMaterial(key.toUpperCase(Locale.ROOT));if(mat==null)return;ItemStack reward=new ItemStack(mat);
-        if(p.getInventory().firstEmpty()==-1){p.sendMessage(col("&cИнвентарь заполнен."));return;}
-        setBalance(p.getUniqueId(),balance(p.getUniqueId())-price);p.getInventory().addItem(reward);p.sendMessage(col("&aПокупка успешна: &f"+pretty(key)+" &7за &6"+price+" coins"));p.playSound(p.getLocation(),Sound.ENTITY_EXPERIENCE_ORB_PICKUP,0.7f,1.3f);
-    }
+    private void buy(Player p,String key){Material mat=Material.matchMaterial(key.toUpperCase(Locale.ROOT));if(mat==null||!mat.isItem()||isBlockedShopItem(mat))return;long price=shopPrice(mat);if(balance(p.getUniqueId())<price){p.sendMessage(col("&cНедостаточно coins. Нужно: "+price));return;}if(p.getInventory().firstEmpty()==-1){p.sendMessage(col("&cИнвентарь заполнен."));return;}setBalance(p.getUniqueId(),balance(p.getUniqueId())-price);p.getInventory().addItem(new ItemStack(mat));p.sendMessage(col("&aПокупка успешна: &f"+pretty(key)+" &7за &6"+price+" coins"));p.playSound(p.getLocation(),Sound.ENTITY_EXPERIENCE_ORB_PICKUP,0.7f,1.3f);}
     private boolean admin(Player p,String[] a){
         if(a.length==0){p.sendMessage(col("&b/rulesmp give <ник> <coins>"));p.sendMessage(col("&b/rulesmp set <ник> <coins>"));p.sendMessage(col("&b/rulesmp reload"));return true;}
         if(a[0].equalsIgnoreCase("reload")){reloadConfig();p.sendMessage(col("&aКонфиг RulexSMP перезагружен."));return true;}
