@@ -257,6 +257,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private String col(String s){return ChatColor.translateAlternateColorCodes('&',s);}
     private ItemStack item(Material m,String name,String... lore){
         ItemStack it=new ItemStack(m);ItemMeta meta=it.getItemMeta();meta.setDisplayName(col(name));
+        if(m==Material.BLACK_STAINED_GLASS_PANE && name.trim().isEmpty()) meta.setItemModel(new NamespacedKey("rulexsmp","ui/panel_tile"));
         if(lore.length>0){List<String> l=new ArrayList<>();for(String x:lore)l.add(col(x));meta.setLore(l);}
         it.setItemMeta(meta);return it;
     }
