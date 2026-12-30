@@ -381,6 +381,18 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         if(title.contains("Магазин")&&e.getRawSlot()>=45&&e.getRawSlot()<45+categories.length){shopPages.put(p.getUniqueId(),0);openShop(p,categories[e.getRawSlot()-45]);return;}
         if(e.getRawSlot()==53)p.closeInventory();
     }
+    private void claimQuest(Player p,String key){
+        ConfigurationSection q=getConfig().getConfigurationSection("quests."+key);if(q==null)return;
+        if(!key.equals(activeQuest(p.getUniqueId()))){p.sendMessage(col("&cЭто задание пока закрыто."));return;}
+        int have=progress.getOrDefault(p.getUniqueId(),Map.of()).getOrDefault(key,0);
+        if(have<q.getInt("amount",1)){p.sendMessage(col("&cЗадание ещё не выполнено."));return;}
+        String marker=p.getUniqueId()+":"+key;if(claimedQuests.contains(marker)){p.sendMessage(col("&cНаграда уже получена."));return;}
+        claimedQuests.add(marker);
+        try(PreparedStatement ps=db.prepareStatement("INSERT INTO quest_progress(uuid,quest,amount,claimed) VALUES(?,?,?,1) ON CONFLICT(uuid,quest) DO UPDATE SET amount=excluded.amount,claimed=1")){
+            ps.setString(1,p.getUniqueId().toString());ps.setString(2,key);ps.setInt(3,have);ps.executeUpdate();
+        }catch(SQLException ex){getLogger().severe("Quest claim save failed: "+ex.getMessage());claimedQuests.remove(marker);p.sendMessage(col("&cНе удалось сохранить награду."));return;}
+        long reward=q.getLong("reward");setBalance(p.getUniqueId(),balance(p.getUniqueId())+reward);p.sendMessage(col("&aПолучено "+reward+" coins!"));
+    }
     private void buy(Player p,String key){Material mat=Material.matchMaterial(key.toUpperCase(Locale.ROOT));if(mat==null||!mat.isItem()||isBlockedShopItem(mat))return;long price=shopPrice(mat);if(balance(p.getUniqueId())<price){p.sendMessage(col("&cНедостаточно coins. Нужно: "+price));return;}if(p.getInventory().firstEmpty()==-1){p.sendMessage(col("&cИнвентарь заполнен."));return;}setBalance(p.getUniqueId(),balance(p.getUniqueId())-price);p.getInventory().addItem(new ItemStack(mat));p.sendMessage(col("&aПокупка успешна: &f"+pretty(key)+" &7за &6"+price+" coins"));p.playSound(p.getLocation(),Sound.ENTITY_EXPERIENCE_ORB_PICKUP,0.7f,1.3f);}
     private boolean admin(Player p,String[] a){
         if(a.length==0){p.sendMessage(col("&b/rulesmp give <ник> <coins>"));p.sendMessage(col("&b/rulesmp set <ник> <coins>"));p.sendMessage(col("&b/rulesmp reload"));return true;}
