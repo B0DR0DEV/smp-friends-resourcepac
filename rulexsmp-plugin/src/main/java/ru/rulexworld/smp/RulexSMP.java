@@ -232,7 +232,19 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         int max=q.getInt("amount",1), old=map.getOrDefault(key,0); if(old>=max)return;
         int now=Math.min(max,old+amount); map.put(key,now);
         Bukkit.getScheduler().runTaskAsynchronously(this,()->{try(PreparedStatement p=db.prepareStatement("INSERT INTO quest_progress(uuid,quest,amount,claimed) VALUES(?,?,?,0) ON CONFLICT(uuid,quest) DO UPDATE SET amount=excluded.amount")){p.setString(1,id.toString());p.setString(2,key);p.setInt(3,now);p.executeUpdate();}catch(SQLException e){getLogger().warning("Could not save quest: "+e.getMessage());}});
-        Player pl=Bukkit.getPlayer(id);if(pl!=null){if(old<max&&now>=max)pl.sendMessage(col("&b&lRULEX SMP &8» &aЗадание выполнено: &f"+q.getString("name",key)+" &7— открой /quests, чтобы забрать награду."));}
+        Player pl=Bukkit.getPlayer(id);
+        if(pl!=null && old<max && now>=max){
+            pl.sendMessage(col("&b&lRULEX SMP &8» &aЗадание выполнено: &f"+q.getString("name",key)));
+            claimQuest(pl,key);
+            String next=activeQuest(id);
+            if(next!=null){
+                ConfigurationSection nextQuest=getConfig().getConfigurationSection("quests."+next);
+                pl.sendMessage(col("&bНовое задание: &f"+nextQuest.getString("name",next)+" &7— прогресс уже отображается в HUD."));
+            }else{
+                pl.sendMessage(col("&6Ты выполнил все доступные задания! Скоро появятся новые."));
+            }
+            if(pl.getOpenInventory().getTitle()!=null && ChatColor.stripColor(pl.getOpenInventory().getTitle()).contains("ЗАДАНИЯ")) openQuests(pl);
+        }
     }
     private String activeQuest(UUID id){
         ConfigurationSection qs=getConfig().getConfigurationSection("quests");
