@@ -194,11 +194,11 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             case "enchanted_book" -> new String[]{"........","..pppp..",".pbbbp..",".pbebp..",".pbbbp..",".ppppp..","...p....","........"};
             default -> new String[]{"........","..rrrr..",".rwwrrr.",".rwwrrr.",".rrrrr..","..rrr...","........","........"};
         };
-        java.util.Map<Character,Color> colors = Map.of(
-            'k', new Color(22,28,38), 'g', new Color(65,75,88), 'd', new Color(105,115,128),
-            'r', new Color(139,91,67), 'l', new Color(185,132,91), 'c', new Color(76,226,240),
-            'b', new Color(26,107,177), 'w', new Color(220,236,241), 's', new Color(164,181,194),
-            'p', new Color(137,65,66), 'e', new Color(100,190,245)
+        java.util.Map<Character,Color> colors = Map.ofEntries(
+            Map.entry('k', new Color(22,28,38)), Map.entry('g', new Color(65,75,88)), Map.entry('d', new Color(105,115,128)),
+            Map.entry('r', new Color(139,91,67)), Map.entry('l', new Color(185,132,91)), Map.entry('c', new Color(76,226,240)),
+            Map.entry('b', new Color(26,107,177)), Map.entry('w', new Color(220,236,241)), Map.entry('s', new Color(164,181,194)),
+            Map.entry('p', new Color(137,65,66)), Map.entry('e', new Color(100,190,245))
         );
         for (int y = 0; y < pattern.length; y++) {
             String row = pattern[y];
