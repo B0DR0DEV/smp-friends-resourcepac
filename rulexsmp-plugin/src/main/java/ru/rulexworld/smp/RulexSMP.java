@@ -376,8 +376,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private String pretty(String s){String[] a=s.split("_");StringJoiner j=new StringJoiner(" ");for(String x:a)j.add(Character.toUpperCase(x.charAt(0))+x.substring(1));return j.toString();}
     @EventHandler public void onClick(InventoryClickEvent e){
         if(!(e.getWhoClicked() instanceof Player p))return;String title=ChatColor.stripColor(e.getView().getTitle());if(title==null||!title.contains("RULEX SMP"))return;
-        e.setCancelled(true);ItemStack it=e.getCurrentItem();if(it==null||!it.hasItemMeta())return;List<String> lore=it.getItemMeta().getLore();if(lore==null)return;
-        for(String l:lore){String clean=ChatColor.stripColor(l);if(clean.startsWith("quest:")){claimQuest(p,clean.substring(6));openQuests(p);return;}if(clean.startsWith("upgrade:")){applyUpgrade(p,clean.substring(8));return;}if(clean.startsWith("buy:")){buy(p,clean.substring(4));return;}
+        e.setCancelled(true);ItemStack it=e.getCurrentItem();if(it==null||!it.hasItemMeta())return;List<String> lore=it.getItemMeta().getLore();
+        if(lore!=null)for(String l:lore){String clean=ChatColor.stripColor(l);if(clean.startsWith("quest:")){claimQuest(p,clean.substring(6));openQuests(p);return;}if(clean.startsWith("upgrade:")){applyUpgrade(p,clean.substring(8));return;}if(clean.startsWith("buy:")){buy(p,clean.substring(4));return;}
             if(clean.equals("shop_prev")){shopPages.merge(p.getUniqueId(),-1,Integer::sum);openShop(p,shopCategories.getOrDefault(p.getUniqueId(),categories[0]));return;}
             if(clean.equals("quest_prev")){questPages.merge(p.getUniqueId(),-1,Integer::sum);openQuests(p);return;}if(clean.equals("quest_next")){questPages.merge(p.getUniqueId(),1,Integer::sum);openQuests(p);return;}
             if(clean.equals("shop_next")){shopPages.merge(p.getUniqueId(),1,Integer::sum);openShop(p,shopCategories.getOrDefault(p.getUniqueId(),categories[0]));return;}}
