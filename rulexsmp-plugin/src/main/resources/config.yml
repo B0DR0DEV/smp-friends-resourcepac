@@ -32,51 +32,282 @@ quests:
     type: mine
     material: COAL_ORE
     display-material: COAL
-    amount: 150
-    reward: 650
-    name: Угольный разгон
+    amount: 120
+    reward: 500
+    name: "Угольный разгон"
   mine_iron:
     type: mine
     material: IRON_ORE
     display-material: RAW_IRON
     amount: 80
+    reward: 700
+    name: "Железная жила"
+  mine_copper:
+    type: mine
+    material: COPPER_ORE
+    display-material: RAW_COPPER
+    amount: 96
+    reward: 650
+    name: "Медный след"
+  mine_gold:
+    type: mine
+    material: GOLD_ORE
+    display-material: RAW_GOLD
+    amount: 48
+    reward: 950
+    name: "Золотая лихорадка"
+  mine_redstone:
+    type: mine
+    material: REDSTONE_ORE
+    display-material: REDSTONE
+    amount: 64
+    reward: 850
+    name: "Красная энергия"
+  mine_lapis:
+    type: mine
+    material: LAPIS_ORE
+    display-material: LAPIS_LAZULI
+    amount: 40
     reward: 900
-    name: Железная жила
+    name: "Синяя жила"
   mine_diamond:
     type: mine
     material: DIAMOND_ORE
     display-material: DIAMOND
-    amount: 25
-    reward: 2500
-    name: Алмазная охота
+    amount: 18
+    reward: 1800
+    name: "Алмазная охота"
+  mine_emerald:
+    type: mine
+    material: EMERALD_ORE
+    display-material: EMERALD
+    amount: 12
+    reward: 2200
+    name: "Изумрудный след"
+  mine_quartz:
+    type: mine
+    material: NETHER_QUARTZ_ORE
+    display-material: QUARTZ
+    amount: 96
+    reward: 1000
+    name: "Кварцевый шахтёр"
+  mine_debris:
+    type: mine
+    material: ANCIENT_DEBRIS
+    display-material: ANCIENT_DEBRIS
+    amount: 6
+    reward: 3000
+    name: "Древняя находка"
   kill_zombie:
     type: kill
     entity: ZOMBIE
     display-material: ROTTEN_FLESH
-    amount: 50
-    reward: 800
-    name: Ночная зачистка
+    amount: 35
+    reward: 650
+    name: "Ночная зачистка"
   kill_skeleton:
     type: kill
     entity: SKELETON
     display-material: BONE
-    amount: 35
-    reward: 1000
-    name: Точный стрелок
+    amount: 30
+    reward: 700
+    name: "Точный стрелок"
+  kill_creeper:
+    type: kill
+    entity: CREEPER
+    display-material: GUNPOWDER
+    amount: 20
+    reward: 850
+    name: "Пороховой дождь"
+  kill_spider:
+    type: kill
+    entity: SPIDER
+    display-material: STRING
+    amount: 25
+    reward: 700
+    name: "Охотник на пауков"
+  kill_enderman:
+    type: kill
+    entity: ENDERMAN
+    display-material: ENDER_PEARL
+    amount: 12
+    reward: 1300
+    name: "Глаза Энда"
+  kill_witch:
+    type: kill
+    entity: WITCH
+    display-material: GLASS_BOTTLE
+    amount: 8
+    reward: 1500
+    name: "Алхимическая угроза"
+  kill_slime:
+    type: kill
+    entity: SLIME
+    display-material: SLIME_BALL
+    amount: 20
+    reward: 950
+    name: "Слизневая проблема"
+  kill_drowned:
+    type: kill
+    entity: DROWNED
+    display-material: TRIDENT
+    amount: 18
+    reward: 1100
+    name: "Глубинная стража"
+  kill_blaze:
+    type: kill
+    entity: BLAZE
+    display-material: BLAZE_ROD
+    amount: 15
+    reward: 1400
+    name: "Жар Незера"
+  kill_piglin:
+    type: kill
+    entity: PIGLIN
+    display-material: GOLD_INGOT
+    amount: 20
+    reward: 1200
+    name: "Золотой спор"
   craft_iron:
     type: craft
     material: IRON_INGOT
     display-material: IRON_INGOT
+    amount: 24
+    reward: 600
+    name: "Мастер кузни"
+  craft_torch:
+    type: craft
+    material: TORCH
+    display-material: COAL
+    amount: 64
+    reward: 450
+    name: "Свет во тьме"
+  craft_bread:
+    type: craft
+    material: BREAD
+    display-material: BREAD
+    amount: 24
+    reward: 500
+    name: "Пекарь"
+  craft_glass:
+    type: craft
+    material: GLASS
+    display-material: GLASS
     amount: 32
-    reward: 700
-    name: Мастер кузни
-  fish:
+    reward: 550
+    name: "Стекольщик"
+  craft_arrow:
+    type: craft
+    material: ARROW
+    display-material: BONE
+    amount: 64
+    reward: 650
+    name: "Запас стрел"
+  craft_golden_carrot:
+    type: craft
+    material: GOLDEN_CARROT
+    display-material: GOLDEN_CARROT
+    amount: 16
+    reward: 1100
+    name: "Золотой рацион"
+  craft_bookshelf:
+    type: craft
+    material: BOOKSHELF
+    display-material: BOOKSHELF
+    amount: 8
+    reward: 900
+    name: "Знания в кубе"
+  craft_rail:
+    type: craft
+    material: RAIL
+    display-material: IRON_INGOT
+    amount: 64
+    reward: 850
+    name: "Железная дорога"
+  craft_piston:
+    type: craft
+    material: PISTON
+    display-material: PISTON
+    amount: 12
+    reward: 950
+    name: "Механик"
+  craft_ender_chest:
+    type: craft
+    material: ENDER_CHEST
+    display-material: ENDER_PEARL
+    amount: 2
+    reward: 1800
+    name: "Личный склад"
+  fish_cod:
     type: fish
     material: COD
     display-material: COD
-    amount: 20
-    reward: 900
-    name: Рыбацкий улов
+    amount: 16
+    reward: 650
+    name: "Рыбацкий улов"
+  fish_salmon:
+    type: fish
+    material: SALMON
+    display-material: SALMON
+    amount: 12
+    reward: 700
+    name: "Лососёвый маршрут"
+  fish_tropical:
+    type: fish
+    material: TROPICAL_FISH
+    display-material: TROPICAL_FISH
+    amount: 8
+    reward: 1000
+    name: "Тропический улов"
+  fish_puffer:
+    type: fish
+    material: PUFFERFISH
+    display-material: PUFFERFISH
+    amount: 5
+    reward: 1200
+    name: "Осторожная рыбалка"
+  fish_treasure:
+    type: fish
+    material: NAME_TAG
+    display-material: NAME_TAG
+    amount: 1
+    reward: 2000
+    name: "Редкая находка"
+  mine_obsidian:
+    type: mine
+    material: OBSIDIAN
+    display-material: OBSIDIAN
+    amount: 32
+    reward: 1200
+    name: "Чёрное стекло"
+  mine_amethyst:
+    type: mine
+    material: AMETHYST_BLOCK
+    display-material: AMETHYST_SHARD
+    amount: 24
+    reward: 950
+    name: "Фиолетовый блеск"
+  kill_phantom:
+    type: kill
+    entity: PHANTOM
+    display-material: PHANTOM_MEMBRANE
+    amount: 10
+    reward: 1300
+    name: "Ночной патруль"
+  kill_guardian:
+    type: kill
+    entity: GUARDIAN
+    display-material: PRISMARINE_SHARD
+    amount: 12
+    reward: 1500
+    name: "Страж океана"
+  craft_firework:
+    type: craft
+    material: FIREWORK_ROCKET
+    display-material: FIREWORK_ROCKET
+    amount: 32
+    reward: 800
+    name: "Праздничный запуск"
 upgrader:
   enchantments:
     sharpness:
