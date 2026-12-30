@@ -266,13 +266,12 @@ quests:
     amount: 5
     reward: 1200
     name: "Осторожная рыбалка"
-  fish_treasure:
-    type: fish
-    material: NAME_TAG
-    display-material: COD
-    amount: 1
-    reward: 2000
-    name: "Редкая находка"
+  player_hunt:
+    type: player_kill
+    display-material: PLAYER_HEAD
+    amount: 3
+    reward: 2500
+    name: "Охота на игроков"
   mine_obsidian:
     type: mine
     material: OBSIDIAN
@@ -301,13 +300,12 @@ quests:
     amount: 12
     reward: 1500
     name: "Страж океана"
-  craft_firework:
-    type: craft
-    material: FIREWORK_ROCKET
-    display-material: IRON_INGOT
-    amount: 32
-    reward: 800
-    name: "Праздничный запуск"
+  enchant_master:
+    type: enchant
+    display-material: ENCHANTED_BOOK
+    amount: 5
+    reward: 1600
+    name: "Мастер зачарования"
 upgrader:
   enchantments:
     sharpness:
