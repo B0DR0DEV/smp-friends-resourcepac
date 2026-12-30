@@ -40,6 +40,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private final Set<String> claimedQuests = ConcurrentHashMap.newKeySet();
     private final Map<UUID,Integer> shopPages = new ConcurrentHashMap<>();
     private final Map<UUID,String> shopCategories = new ConcurrentHashMap<>();
+    private final Map<UUID,Integer> questPages = new ConcurrentHashMap<>();
     private final String[] categories = {"blocks","ores","armor","weapons","tools","food","mob_drops","misc"};
     private BukkitTask sidebarTask;
 
@@ -278,25 +279,25 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         }return true;
     }
     private void openQuests(Player p){
+        List<String> keys=new ArrayList<>(questKeys());int pages=Math.max(1,(keys.size()+15)/16);
+        int page=Math.max(0,Math.min(questPages.getOrDefault(p.getUniqueId(),0),pages-1));questPages.put(p.getUniqueId(),page);
         Inventory inv=Bukkit.createInventory(null,54,col("&0✦ RULEX SMP &8/ &bЗАДАНИЯ"));
-        for(int i=0;i<9;i++)inv.setItem(i,item(Material.BLACK_STAINED_GLASS_PANE," "));
-        for(int i=45;i<54;i++)inv.setItem(i,item(Material.BLACK_STAINED_GLASS_PANE," "));
-        inv.setItem(4,item(Material.WRITABLE_BOOK,"&b&lRULEX QUESTS","&8━━━━━━━━━━━━","&7Выполняй цели и забирай награды.","&7Баланс: &a"+balance(p.getUniqueId())+" coins"));
-        ConfigurationSection qs=getConfig().getConfigurationSection("quests");if(qs==null)return;
-        String active=activeQuest(p.getUniqueId());int slot=10;
-        for(String key:qs.getKeys(false)){
-            if(slot>43)break;
-            ConfigurationSection q=qs.getConfigurationSection(key);
-            boolean claimed=claimedQuests.contains(p.getUniqueId()+":"+key);
-            int need=Math.max(1,q.getInt("amount",1));
+        for(int i=0;i<54;i++)inv.setItem(i,item(Material.BLACK_STAINED_GLASS_PANE," "));
+        inv.setItem(4,item(Material.WRITABLE_BOOK,"&b&lRULEX QUESTS","&8━━━━━━━━━━━━","&7Выполняй цели по порядку.","&7Всего заданий: &f"+keys.size(),"&7Страница: &f"+(page+1)+"&7/&f"+pages,"&7Баланс: &a"+balance(p.getUniqueId())+" coins"));
+        String active=activeQuest(p.getUniqueId());int from=page*16,to=Math.min(keys.size(),from+16),slot=10;
+        for(int index=from;index<to;index++){
+            String key=keys.get(index);ConfigurationSection q=getConfig().getConfigurationSection("quests."+key);
+            boolean claimed=claimedQuests.contains(p.getUniqueId()+":"+key);int need=Math.max(1,q.getInt("amount",1));
             int have=progress.getOrDefault(p.getUniqueId(),Map.of()).getOrDefault(key,0);
             boolean unlocked=key.equals(active),done=unlocked&&have>=need;
             Material icon=claimed?Material.LIME_DYE:unlocked?(done?Material.EMERALD:Material.PAPER):Material.GRAY_DYE;
-            String state=claimed?"&aПолучено":done?"&eНажми, чтобы забрать":unlocked?"&bАктивно":"&8Закрыто — выполни предыдущее";
-            inv.setItem(slot,item(icon,(claimed?"&a":unlocked?"&b":"&8")+q.getString("name",key),"&7Прогресс: &f"+(unlocked?have:0)+"/"+need,"&7Награда: &6"+q.getLong("reward")+" coins",state,"&0quest:"+key));
-            slot+=2;
+            String state=claimed?"&aПолучено":done?"&eВыполнено":unlocked?"&bАктивно":"&8Закрыто — выполни предыдущее";
+            inv.setItem(slot,item(icon,(claimed?"&a":unlocked?"&b":"&8")+q.getString("name",key),"&7Прогресс: &f"+(unlocked?have:claimed?need:0)+"/"+need,"&7Награда: &6"+q.getLong("reward")+" coins",state,"&0quest:"+key));slot+=2;
         }
-        inv.setItem(49,item(Material.PLAYER_HEAD,"&bТвой баланс","&a"+balance(p.getUniqueId())+" coins"));p.openInventory(inv);
+        inv.setItem(45,item(Material.ARROW,"&b← Предыдущие задания","&0quest_prev"));
+        inv.setItem(49,item(Material.PLAYER_HEAD,"&bТвой баланс","&a"+balance(p.getUniqueId())+" coins"));
+        inv.setItem(53,item(Material.ARROW,"&bСледующие задания →","&0quest_next"));
+        p.openInventory(inv);
     }
     private void openUpgrader(Player p){
         Inventory inv=Bukkit.createInventory(null,27,col("&0✦ RULEX SMP &8/ &bUPGRADER"));
@@ -377,6 +378,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         e.setCancelled(true);ItemStack it=e.getCurrentItem();if(it==null||!it.hasItemMeta())return;List<String> lore=it.getItemMeta().getLore();if(lore==null)return;
         for(String l:lore){String clean=ChatColor.stripColor(l);if(clean.startsWith("quest:")){claimQuest(p,clean.substring(6));openQuests(p);return;}if(clean.startsWith("upgrade:")){applyUpgrade(p,clean.substring(8));return;}if(clean.startsWith("buy:")){buy(p,clean.substring(4));return;}
             if(clean.equals("shop_prev")){shopPages.merge(p.getUniqueId(),-1,Integer::sum);openShop(p,shopCategories.getOrDefault(p.getUniqueId(),categories[0]));return;}
+            if(clean.equals("quest_prev")){questPages.merge(p.getUniqueId(),-1,Integer::sum);openQuests(p);return;}if(clean.equals("quest_next")){questPages.merge(p.getUniqueId(),1,Integer::sum);openQuests(p);return;}
             if(clean.equals("shop_next")){shopPages.merge(p.getUniqueId(),1,Integer::sum);openShop(p,shopCategories.getOrDefault(p.getUniqueId(),categories[0]));return;}}
         if(title.contains("Магазин")&&e.getRawSlot()>=45&&e.getRawSlot()<45+categories.length){shopPages.put(p.getUniqueId(),0);openShop(p,categories[e.getRawSlot()-45]);return;}
         if(e.getRawSlot()==53)p.closeInventory();
