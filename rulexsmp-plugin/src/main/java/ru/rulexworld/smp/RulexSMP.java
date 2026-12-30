@@ -189,14 +189,14 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             case "iron_ingot" -> new String[]{"........","..ssss..",".swwwws.",".swwwws.",".swwwws.","..ssss..","........","........"};
             case "cod" -> new String[]{"........","...bb...","..bwwb..",".bwwwbb.",".bwwbb..","..bbb...","...b....","........"};
             case "player_head" -> new String[]{"........","..ssss..",".swwwws.",".swwwws.",".swwwws.","..ssss..","...ss...","........"};
-            case "enchanted_book" -> new String[]{"........","..pppp..",".pbbbp..",".pbcbp..",".pbbbp..",".ppppp..","...p....","........"};
+            case "enchanted_book" -> new String[]{"........","..pppp..",".pbbbp..",".pbebp..",".pbbbp..",".ppppp..","...p....","........"};
             default -> new String[]{"........","..rrrr..",".rwwrrr.",".rwwrrr.",".rrrrr..","..rrr...","........","........"};
         };
         java.util.Map<Character,Color> colors = Map.of(
             'k', new Color(22,28,38), 'g', new Color(65,75,88), 'd', new Color(105,115,128),
             'r', new Color(139,91,67), 'l', new Color(185,132,91), 'c', new Color(76,226,240),
             'b', new Color(26,107,177), 'w', new Color(220,236,241), 's', new Color(164,181,194),
-            'p', new Color(137,65,66), 'c', new Color(100,190,245)
+            'p', new Color(137,65,66), 'e', new Color(100,190,245)
         );
         for (int y = 0; y < pattern.length; y++) {
             String row = pattern[y];
