@@ -381,7 +381,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             if(clean.equals("shop_prev")){shopPages.merge(p.getUniqueId(),-1,Integer::sum);openShop(p,shopCategories.getOrDefault(p.getUniqueId(),categories[0]));return;}
             if(clean.equals("quest_prev")){questPages.merge(p.getUniqueId(),-1,Integer::sum);openQuests(p);return;}if(clean.equals("quest_next")){questPages.merge(p.getUniqueId(),1,Integer::sum);openQuests(p);return;}
             if(clean.equals("shop_next")){shopPages.merge(p.getUniqueId(),1,Integer::sum);openShop(p,shopCategories.getOrDefault(p.getUniqueId(),categories[0]));return;}}
-        if(title.contains("Магазин")&&e.getRawSlot()>=45&&e.getRawSlot()<45+categories.length){shopPages.put(p.getUniqueId(),0);openShop(p,categories[e.getRawSlot()-45]);return;}
+        if(title.toUpperCase(Locale.ROOT).contains("МАГАЗИН")&&e.getRawSlot()>=45&&e.getRawSlot()<45+categories.length){shopPages.put(p.getUniqueId(),0);openShop(p,categories[e.getRawSlot()-45]);return;}
         if(e.getRawSlot()==53)p.closeInventory();
     }
     private void claimQuest(Player p,String key){
