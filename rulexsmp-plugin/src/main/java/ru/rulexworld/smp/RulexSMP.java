@@ -79,7 +79,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             }
 
             writeQuestHudImage(new File(assets, "rulexsmp_quest_panel.png"), "panel", 0);
-            String[] iconNames = {"coal", "raw_iron", "diamond", "rotten_flesh", "bone", "iron_ingot", "cod", "barrier"};
+            String[] iconNames = {"coal", "raw_iron", "diamond", "rotten_flesh", "bone", "iron_ingot", "cod", "barrier", "player_head", "enchanted_book"};
             for (String icon : iconNames) writeQuestHudImage(new File(assets, "rulexsmp_icon_" + icon + ".png"), icon, 0);
             writeQuestHudImage(new File(assets, "rulexsmp_bar_bg.png"), "barbg", 0);
             for (int i = 1; i <= 10; i++) writeQuestHudImage(new File(assets, "rulexsmp_bar_" + (i * 10) + ".png"), "barfill", i);
@@ -96,7 +96,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             String[][] iconConditions = {
                 {"coal","minecraft:coal"},{"raw_iron","minecraft:raw_iron"},{"diamond","minecraft:diamond"},
                 {"rotten_flesh","minecraft:rotten_flesh"},{"bone","minecraft:bone"},{"iron_ingot","minecraft:iron_ingot"},
-                {"cod","minecraft:cod"},{"barrier","minecraft:barrier"}
+                {"cod","minecraft:cod"},{"barrier","minecraft:barrier"},{"player_head","minecraft:player_head"},{"enchanted_book","minecraft:enchanted_book"}
             };
             int slot = 2;
             for (String[] icon : iconConditions) {
@@ -188,13 +188,15 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             case "bone" -> new String[]{"........","..ww....",".ww.....","..ww....","...ww...","....ww..",".....ww.","........"};
             case "iron_ingot" -> new String[]{"........","..ssss..",".swwwws.",".swwwws.",".swwwws.","..ssss..","........","........"};
             case "cod" -> new String[]{"........","...bb...","..bwwb..",".bwwwbb.",".bwwbb..","..bbb...","...b....","........"};
+            case "player_head" -> new String[]{"........","..ssss..",".swwwws.",".swwwws.",".swwwws.","..ssss..","...ss...","........"};
+            case "enchanted_book" -> new String[]{"........","..pppp..",".pbbbp..",".pbcbp..",".pbbbp..",".ppppp..","...p....","........"};
             default -> new String[]{"........","..rrrr..",".rwwrrr.",".rwwrrr.",".rrrrr..","..rrr...","........","........"};
         };
         java.util.Map<Character,Color> colors = Map.of(
             'k', new Color(22,28,38), 'g', new Color(65,75,88), 'd', new Color(105,115,128),
             'r', new Color(139,91,67), 'l', new Color(185,132,91), 'c', new Color(76,226,240),
             'b', new Color(26,107,177), 'w', new Color(220,236,241), 's', new Color(164,181,194),
-            'p', new Color(137,65,66)
+            'p', new Color(137,65,66), 'c', new Color(100,190,245)
         );
         for (int y = 0; y < pattern.length; y++) {
             String row = pattern[y];
@@ -458,6 +460,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     @EventHandler public void onKill(EntityDeathEvent e){Player p=e.getEntity().getKiller();if(p==null)return;String type=e.getEntity().getType().name();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("kill".equalsIgnoreCase(s.getString("type"))&&s.getString("entity","").equalsIgnoreCase(type))addProgress(p.getUniqueId(),q,1);}}
     @EventHandler public void onCraft(CraftItemEvent e){if(!(e.getWhoClicked() instanceof Player p))return;String mat=e.getRecipe().getResult().getType().name();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("craft".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(mat))addProgress(p.getUniqueId(),q,e.isShiftClick()?(e.getCurrentItem()==null?1:e.getCurrentItem().getAmount()):1);}}
     @EventHandler public void onFish(PlayerFishEvent e){if(e.getState()!=PlayerFishEvent.State.CAUGHT_FISH||!(e.getCaught() instanceof Item item))return;String mat=item.getItemStack().getType().name();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("fish".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(mat))addProgress(e.getPlayer().getUniqueId(),q,item.getItemStack().getAmount());}}
+    @EventHandler public void onPlayerKill(PlayerDeathEvent e){Player killer=e.getEntity().getKiller();if(killer==null)return;for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("player_kill".equalsIgnoreCase(s.getString("type")))addProgress(killer.getUniqueId(),q,1);}}
+    @EventHandler public void onEnchant(EnchantItemEvent e){Player p=e.getEnchanter();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("enchant".equalsIgnoreCase(s.getString("type")))addProgress(p.getUniqueId(),q,1);}}
     @EventHandler public void onJoin(PlayerJoinEvent e){
         Player p=e.getPlayer();
         Bukkit.getScheduler().runTaskLater(this,()->{
