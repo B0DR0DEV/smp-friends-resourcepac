@@ -51,7 +51,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private BukkitTask announcementTask;
     private final List<TextDisplay> countdownClocks = new ArrayList<>();
     private WinterSnowmen winterSnowmen;
-    private CaseSystem caseSystem;
+    CaseSystem caseSystem;
     private boolean newYearCelebrated = false;
     private boolean spawnInviteSent = false;
 
@@ -564,7 +564,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         }
         if(a[0].equalsIgnoreCase("reload")){reloadConfig();p.sendMessage(col("&aКонфиг RulexSMP перезагружен."));return true;}
         if(a.length<3){p.sendMessage(col("&cНедостаточно аргументов."));return true;}
-        Player target=Bukkit.getPlayerExact(a[1]);if(target==null){p.sendMessage(col("&cИгрок должен быть онлайн."));return true;}
+        Player target=a[1].equalsIgnoreCase("me")?p:Bukkit.getPlayerExact(a[1]);if(target==null){p.sendMessage(col("&cИгрок должен быть онлайн. Для выдачи монет офлайн-игроку он должен быть в сети."));return true;}
         try{long n=Long.parseLong(a[2]);if(n<0)throw new NumberFormatException();if(a[0].equalsIgnoreCase("set"))setBalance(target.getUniqueId(),n);else if(a[0].equalsIgnoreCase("give"))setBalance(target.getUniqueId(),balance(target.getUniqueId())+n);else return true;p.sendMessage(col("&aБаланс "+target.getName()+" обновлён."));}catch(NumberFormatException ex){p.sendMessage(col("&cУкажи корректное неотрицательное число."));}return true;
     }
     private void showTop(Player p){
