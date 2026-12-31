@@ -356,7 +356,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         Objective obj=board.registerNewObjective("rulex","dummy",col("&b&lRULEX &f&lSMP"));obj.setDisplaySlot(DisplaySlot.SIDEBAR);
         String timer = holidayTimeText();
         String rank=privilegeSystem==null?"&7Игрок":privilegeSystem.sidebar(p.getUniqueId());
-        String[] lines={col("&8&m----------------"),col("&fИгрок: &b"+p.getName()),col("&fРанг: "+rank),col("&fБаланс: &a"+balance(p.getUniqueId())+" coins"),col("&7 "),col("&b✦ НОВЫЙ ГОД ✦"),col("&fДо праздника:"),col("&e"+timer),col("&7 "),col("&bplay.rulexworld.ru"),col("&8&m----------------")};
+        String[] lines={col("&8&m----------------"),col("&fИгрок: &b"+p.getName()),col("&fРанг: "+rank),col("&fБаланс: &a"+balance(p.getUniqueId())+" coins"),col("&7 "),col("&b✦ НОВЫЙ ГОД ✦"),col("&fДо праздника:"),col("&e"+timer),col("&7 "),col("&brulexsmp.myserver.best"),col("&8&m----------------")};
         int score=lines.length;for(String line:lines){String unique=line;while(board.getEntries().contains(unique))unique+="§r";obj.getScore(unique).setScore(score--);}
         if(privilegeSystem!=null)privilegeSystem.applyNameTags(board);
         p.setScoreboard(board);
