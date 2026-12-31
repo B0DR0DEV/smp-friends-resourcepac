@@ -336,8 +336,10 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         Scoreboard board=Bukkit.getScoreboardManager().getNewScoreboard();
         Objective obj=board.registerNewObjective("rulex","dummy",col("&b&lRULEX &f&lSMP"));obj.setDisplaySlot(DisplaySlot.SIDEBAR);
         String timer = holidayTimeText();
-        String[] lines={col("&8&m----------------"),col("&fИгрок: &b"+p.getName()),col("&fБаланс: &a"+balance(p.getUniqueId())+" coins"),col("&7 "),col("&b✦ НОВЫЙ ГОД ✦"),col("&fДо праздника:"),col("&e"+timer),col("&7 "),col("&bplay.rulexworld.ru"),col("&8&m----------------")};
+        String rank=privilegeSystem==null?"&7Игрок":privilegeSystem.sidebar(p.getUniqueId());
+        String[] lines={col("&8&m----------------"),col("&fИгрок: &b"+p.getName()),col("&fРанг: "+rank),col("&fБаланс: &a"+balance(p.getUniqueId())+" coins"),col("&7 "),col("&b✦ НОВЫЙ ГОД ✦"),col("&fДо праздника:"),col("&e"+timer),col("&7 "),col("&bplay.rulexworld.ru"),col("&8&m----------------")};
         int score=lines.length;for(String line:lines){String unique=line;while(board.getEntries().contains(unique))unique+="§r";obj.getScore(unique).setScore(score--);}
+        if(privilegeSystem!=null)privilegeSystem.applyNameTag(p,board);
         p.setScoreboard(board);
     }
     private ZonedDateTime newYearTarget(){
@@ -673,13 +675,31 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     @EventHandler public void onFish(PlayerFishEvent e){if(e.getState()!=PlayerFishEvent.State.CAUGHT_FISH||!(e.getCaught() instanceof Item item))return;String mat=item.getItemStack().getType().name();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("fish".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(mat))addProgress(e.getPlayer().getUniqueId(),q,item.getItemStack().getAmount());}}
     @EventHandler public void onPlayerKill(PlayerDeathEvent e){Player killer=e.getEntity().getKiller();if(killer==null)return;for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("player_kill".equalsIgnoreCase(s.getString("type")))addProgress(killer.getUniqueId(),q,1);}}
     @EventHandler public void onEnchant(EnchantItemEvent e){Player p=e.getEnchanter();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("enchant".equalsIgnoreCase(s.getString("type")))addProgress(p.getUniqueId(),q,1);}}
+    void updatePlayerPresentation(Player p){updateSidebar(p);}
     @EventHandler public void onJoin(PlayerJoinEvent e){
-        Player p=e.getPlayer();
-        Bukkit.getScheduler().runTaskLater(this,()->{
+        Player p=e.getPlayer(); boolean first=false;
+        synchronized(db){
+            try(PreparedStatement ps=db.prepareStatement("INSERT OR IGNORE INTO first_joins(uuid,joined_at) VALUES(?,?)")){
+                ps.setString(1,p.getUniqueId().toString());ps.setLong(2,System.currentTimeMillis());first=ps.executeUpdate()==1;
+            }catch(SQLException ex){getLogger().warning("First join record failed: "+ex.getMessage());}
+        }
+        if(first) Bukkit.getScheduler().runTaskLater(this,()->{
             if(!p.isOnline())return;
-            updateSidebar(p);
-
-        },20L);
+            p.sendMessage(col("&b&m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"));
+            p.sendMessage(col("&b&l✦ ДОБРО ПОЖАЛОВАТЬ НА RULEXSMP! ✦"));
+            p.sendMessage(col("&fПривет, &b"+p.getName()+"&f! Рады видеть тебя на сервере."));
+            p.sendMessage(col("&7Полезные команды:"));
+            p.sendMessage(col("&e/spawn &7— вернуться на спавн"));
+            p.sendMessage(col("&e/shop &7— магазин за коины"));
+            p.sendMessage(col("&e/quests &7— задания и бесплатные коины"));
+            p.sendMessage(col("&e/cases &7— открыть кейсы по ключам"));
+            p.sendMessage(col("&e/clan &7— создать клан или вступить"));
+            p.sendMessage(col("&e/ah &7— аукцион игроков"));
+            p.sendMessage(col("&b❄ &fИщи снеговиков: они дарят ключи от разных кейсов!"));
+            p.sendMessage(col("&aВыполняй задания и заглядывай к снеговикам за наградами."));
+            p.sendMessage(col("&b&m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"));
+        },40L);
+        Bukkit.getScheduler().runTaskLater(this,()->{if(p.isOnline())updateSidebar(p);},20L);
     }
     @EventHandler public void onQuit(PlayerQuitEvent e){ /* HUD lifecycle is managed by BetterHud. */ }
 }
