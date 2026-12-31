@@ -18,6 +18,9 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scoreboard.*;
 import org.bukkit.scheduler.BukkitTask;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
 import java.io.File;
 import java.sql.*;
 import java.util.*;
@@ -36,11 +39,12 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         saveDefaultConfig();
         try { openDatabase(); loadPlayers(); } catch (Exception ex) { getLogger().severe("Database startup failed: "+ex.getMessage()); getServer().getPluginManager().disablePlugin(this); return; }
         getServer().getPluginManager().registerEvents(this,this);
-        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader")) {
+        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader","idea")) {
             PluginCommand c=getCommand(cmd); if(c!=null)c.setExecutor(this);
         }
         long s=Math.max(20,getConfig().getLong("settings.sidebar-update-ticks",40));
         sidebarTask=Bukkit.getScheduler().runTaskTimer(this,()->Bukkit.getOnlinePlayers().forEach(this::updateSidebar),20,s);
+        startAnnouncements();
         Bukkit.getOnlinePlayers().forEach(this::showQuestBar);
         getLogger().info("RulexSMP enabled.");
     }
@@ -56,6 +60,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         try(Statement st=db.createStatement()){
             st.executeUpdate("CREATE TABLE IF NOT EXISTS players(uuid TEXT PRIMARY KEY, coins INTEGER NOT NULL DEFAULT 0)");
             st.executeUpdate("CREATE TABLE IF NOT EXISTS quest_progress(uuid TEXT NOT NULL, quest TEXT NOT NULL, amount INTEGER NOT NULL DEFAULT 0, claimed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(uuid,quest))");
+            st.executeUpdate("CREATE TABLE IF NOT EXISTS ideas(id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT NOT NULL, player_name TEXT NOT NULL, idea TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
         }
     }
     private void loadPlayers() throws SQLException {
@@ -121,6 +126,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             case "shop" -> openShop(p,"armor");
             case "quests" -> {if(args.length>0&&args[0].equalsIgnoreCase("top"))showTop(p);else openQuests(p);}
             case "upgrader" -> openUpgrader(p);
+            case "idea" -> { if(args.length==0) openIdeaMenu(p); else submitIdea(p,args); }
         }return true;
     }
     private void openQuests(Player p){
@@ -178,6 +184,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         if(!(e.getWhoClicked() instanceof Player p))return;String title=ChatColor.stripColor(e.getView().getTitle());if(title==null||!title.startsWith("RULEX SMP"))return;
         e.setCancelled(true);ItemStack it=e.getCurrentItem();if(it==null||!it.hasItemMeta())return;List<String> lore=it.getItemMeta().getLore();if(lore==null)return;
         for(String l:lore){String clean=ChatColor.stripColor(l);if(clean.startsWith("quest:")){String key=clean.substring(6);claimQuest(p,key);openQuests(p);return;}if(clean.startsWith("upgrade:")){applyUpgrade(p,clean.substring(8));return;}if(clean.startsWith("buy:")){buy(p,clean.substring(4));return;}}
+        if(title.contains("Предложение")){if(e.getRawSlot()==13){p.closeInventory();p.sendMessage(Component.text("✦ Напиши предложение: ",NamedTextColor.AQUA).append(Component.text("/idea ",NamedTextColor.GREEN).clickEvent(ClickEvent.suggestCommand("/idea ")).hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Component.text("Нажми, чтобы заполнить команду")))));}if(e.getRawSlot()==22)p.closeInventory();return;}
         if(title.contains("Магазин")&&e.getRawSlot()>=45&&e.getRawSlot()<=48){openShop(p,categories[e.getRawSlot()-45]);return;}
         if(e.getRawSlot()==49)p.closeInventory();
     }
@@ -197,12 +204,52 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         setBalance(p.getUniqueId(),balance(p.getUniqueId())-price);p.getInventory().addItem(reward);p.sendMessage(col("&aПокупка успешна: &f"+pretty(key)+" &7за &6"+price+" coins"));p.playSound(p.getLocation(),Sound.ENTITY_EXPERIENCE_ORB_PICKUP,0.7f,1.3f);
     }
     private boolean admin(Player p,String[] a){
-        if(a.length==0){p.sendMessage(col("&b/rulesmp give <ник> <coins>"));p.sendMessage(col("&b/rulesmp set <ник> <coins>"));p.sendMessage(col("&b/rulesmp reload"));return true;}
+        if(a.length==0){p.sendMessage(col("&b/rulesmp ideas &7— последние предложения игроков"));p.sendMessage(col("&b/rulesmp give <ник> <coins>"));p.sendMessage(col("&b/rulesmp set <ник> <coins>"));p.sendMessage(col("&b/rulesmp reload"));return true;}
         if(a[0].equalsIgnoreCase("reload")){reloadConfig();p.sendMessage(col("&aКонфиг RulexSMP перезагружен."));return true;}
+        if(a[0].equalsIgnoreCase("ideas")){showIdeas(p);return true;}
         if(a.length<3){p.sendMessage(col("&cНедостаточно аргументов."));return true;}
         Player target=Bukkit.getPlayerExact(a[1]);if(target==null){p.sendMessage(col("&cИгрок должен быть онлайн."));return true;}
         try{long n=Long.parseLong(a[2]);if(n<0)throw new NumberFormatException();if(a[0].equalsIgnoreCase("set"))setBalance(target.getUniqueId(),n);else if(a[0].equalsIgnoreCase("give"))setBalance(target.getUniqueId(),balance(target.getUniqueId())+n);else return true;p.sendMessage(col("&aБаланс "+target.getName()+" обновлён."));}catch(NumberFormatException ex){p.sendMessage(col("&cУкажи корректное неотрицательное число."));}return true;
     }
+
+    private void openIdeaMenu(Player p){
+        Inventory inv=Bukkit.createInventory(null,27,col("&0RULEX SMP &8| &bПредложение"));
+        inv.setItem(13,item(Material.WRITABLE_BOOK,"&bПредложить идею","&7Есть идея для RulexSMP?","&7Нажми, чтобы написать предложение","&aКоманда: /idea <текст>"));
+        inv.setItem(22,item(Material.BARRIER,"&cЗакрыть"));
+        p.openInventory(inv);
+    }
+    private void submitIdea(Player p,String[] args){
+        String idea=String.join(" ",args).trim();
+        if(idea.length()<8){p.sendMessage(col("&cОпиши идею подробнее (минимум 8 символов)."));return;}
+        if(idea.length()>500){p.sendMessage(col("&cСлишком длинное предложение. Максимум 500 символов."));return;}
+        try(PreparedStatement ps=db.prepareStatement("INSERT INTO ideas(uuid,player_name,idea) VALUES(?,?,?)")){
+            ps.setString(1,p.getUniqueId().toString());ps.setString(2,p.getName());ps.setString(3,idea);ps.executeUpdate();
+            p.sendMessage(col("&b&lRULEX SMP &8» &aСпасибо! Твоё предложение сохранено и будет рассмотрено."));
+        }catch(SQLException ex){getLogger().warning("Could not save player idea: "+ex.getMessage());p.sendMessage(col("&cНе удалось сохранить предложение. Попробуй позже."));}
+    }
+    private void showIdeas(Player p){
+        p.sendMessage(col("&b&lRULEX SMP &8» &fПоследние предложения игроков:"));
+        try(PreparedStatement ps=db.prepareStatement("SELECT player_name,idea,created_at FROM ideas ORDER BY id DESC LIMIT 10");ResultSet rs=ps.executeQuery()){
+            int n=0;while(rs.next()){n++;p.sendMessage(col("&7"+n+". &b"+rs.getString("player_name")+" &8— &f"+rs.getString("idea")+" &8("+rs.getString("created_at")+")"));}
+            if(n==0)p.sendMessage(col("&7Пока предложений нет."));
+        }catch(SQLException ex){p.sendMessage(col("&cНе удалось прочитать предложения."));getLogger().warning("Could not read ideas: "+ex.getMessage());}
+    }
+    private void startAnnouncements(){
+        if(!getConfig().getBoolean("announcements.enabled",true))return;
+        long seconds=Math.max(60,getConfig().getLong("announcements.interval-seconds",600));
+        List<String> messages=getConfig().getStringList("announcements.messages");
+        if(messages.isEmpty())return;
+        Bukkit.getScheduler().runTaskTimer(this,new Runnable(){int index=0;public void run(){
+            String raw=messages.get(index++%messages.size());
+            for(Player online:Bukkit.getOnlinePlayers()){
+                for(String line:raw.split("\\n"))online.sendMessage(col(line));
+                String lower=raw.toLowerCase(Locale.ROOT);
+                String command=lower.contains("/idea")?"/idea":lower.contains("/quests")?"/quests":lower.contains("/shop")?"/shop":lower.contains("/balance")?"/balance":null;
+                if(command!=null)online.sendMessage(Component.text("  ➜ Нажми, чтобы открыть команду",NamedTextColor.GRAY).clickEvent(ClickEvent.suggestCommand(command)).hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Component.text("Подставить команду в чат"))));
+            }
+        }},20L,seconds*20L);
+    }
+
     private void showTop(Player p){
         List<Map.Entry<UUID,Long>> list=new ArrayList<>(balances.entrySet());list.sort(Map.Entry.<UUID,Long>comparingByValue().reversed());p.sendMessage(col("&b&lRULEX SMP &8» &fТоп балансов"));
         for(int i=0;i<Math.min(10,list.size());i++){OfflinePlayer op=Bukkit.getOfflinePlayer(list.get(i).getKey());p.sendMessage(col("&7"+(i+1)+". &f"+(op.getName()==null?"Unknown":op.getName())+" &8— &a"+list.get(i).getValue()+" coins"));}
