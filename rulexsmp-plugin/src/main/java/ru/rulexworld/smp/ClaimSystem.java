@@ -156,11 +156,6 @@ final class ClaimSystem implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onBreakEvent(BlockBreakEvent event) {
-        handleBreak(event);
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInteract(PlayerInteractEvent event) {
         if (event.getClickedBlock() == null) return;
         Block block = event.getClickedBlock();
