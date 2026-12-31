@@ -26,6 +26,7 @@ final class ClanSystem {
             case "leave" -> leave(p);
             case "info" -> info(p);
             case "kick" -> kick(p,a);
+            case "disband" -> disband(p);
             default -> help(p);
         }
     }
@@ -59,9 +60,18 @@ final class ClanSystem {
     }
     private void leave(Player p){
         try{synchronized(db){long id=clanOf(p.getUniqueId());if(id==0){p.sendMessage(plugin.col("&cТы не состоишь в клане."));return;}
-            if(ownedClan(p.getUniqueId())==id){p.sendMessage(plugin.col("&cВладелец должен передать клан или распустить его. Команда /clan disband пока недоступна."));return;}
+            if(ownedClan(p.getUniqueId())==id){p.sendMessage(plugin.col("&cВладелец должен распустить клан командой /clan disband."));return;}
             try(PreparedStatement ps=db.prepareStatement("DELETE FROM clan_members WHERE uuid=?")){ps.setString(1,p.getUniqueId().toString());ps.executeUpdate();}
         }p.sendMessage(plugin.col("&aТы покинул клан."));}catch(SQLException ex){p.sendMessage(plugin.col("&cОшибка выхода из клана."));}
+    }
+    private void disband(Player p){
+        try{synchronized(db){
+            long id=ownedClan(p.getUniqueId());
+            if(id==0){p.sendMessage(plugin.col("&cРаспустить клан может только его владелец."));return;}
+            try(PreparedStatement members=db.prepareStatement("DELETE FROM clan_members WHERE clan_id=?");PreparedStatement clan=db.prepareStatement("DELETE FROM clans WHERE id=?")){
+                members.setLong(1,id);members.executeUpdate();clan.setLong(1,id);clan.executeUpdate();
+            }
+        }p.sendMessage(plugin.col("&cКлан распущен."));}catch(SQLException ex){p.sendMessage(plugin.col("&cНе удалось распустить клан."));}
     }
     private void kick(Player p,String[] a){
         if(a.length<2)return;Player target=Bukkit.getPlayerExact(a[1]);if(target==null){p.sendMessage(plugin.col("&cИгрок должен быть онлайн."));return;}
@@ -79,5 +89,5 @@ final class ClanSystem {
     private long clanOf(UUID u)throws SQLException{try(PreparedStatement ps=db.prepareStatement("SELECT clan_id FROM clan_members WHERE uuid=?")){ps.setString(1,u.toString());try(ResultSet rs=ps.executeQuery()){return rs.next()?rs.getLong(1):0;}}}
     private long ownedClan(UUID u)throws SQLException{try(PreparedStatement ps=db.prepareStatement("SELECT clan_id FROM clan_members WHERE uuid=? AND role='OWNER'")){ps.setString(1,u.toString());try(ResultSet rs=ps.executeQuery()){return rs.next()?rs.getLong(1):0;}}}
     private String clanName(long id)throws SQLException{try(PreparedStatement ps=db.prepareStatement("SELECT name FROM clans WHERE id=?")){ps.setLong(1,id);try(ResultSet rs=ps.executeQuery()){return rs.next()?rs.getString(1):"Клан";}}}
-    private void help(Player p){p.sendMessage(plugin.col("&b/clan create <название> <тег> &7— создать клан"));p.sendMessage(plugin.col("&b/clan invite <игрок> &7— пригласить"));p.sendMessage(plugin.col("&b/clan accept &7— принять приглашение"));p.sendMessage(plugin.col("&b/clan info &7— информация"));p.sendMessage(plugin.col("&b/clan leave &7— выйти"));p.sendMessage(plugin.col("&b/clan kick <игрок> &7— исключить (владелец)"));}
+    private void help(Player p){p.sendMessage(plugin.col("&b/clan create <название> <тег> &7— создать клан"));p.sendMessage(plugin.col("&b/clan invite <игрок> &7— пригласить"));p.sendMessage(plugin.col("&b/clan accept &7— принять приглашение"));p.sendMessage(plugin.col("&b/clan info &7— информация"));p.sendMessage(plugin.col("&b/clan leave &7— выйти"));p.sendMessage(plugin.col("&b/clan kick <игрок> &7— исключить (владелец)"));p.sendMessage(plugin.col("&b/clan disband &7— распустить свой клан"));}
 }
