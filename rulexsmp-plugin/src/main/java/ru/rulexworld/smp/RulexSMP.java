@@ -16,6 +16,7 @@ import org.bukkit.event.player.*;
 import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.FireworkMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.OfflinePlayer;
@@ -47,11 +48,14 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private final String[] categories = {"blocks","ores","armor","weapons","tools","food","mob_drops","misc"};
     private BukkitTask sidebarTask;
     private BukkitTask holidayTask;
+    private WinterSnowmen winterSnowmen;
     private boolean newYearCelebrated = false;
     private boolean spawnInviteSent = false;
 
     @Override public void onEnable() {
         saveDefaultConfig();
+        applyWinterDefaults();
+        newYearCelebrated = ZonedDateTime.now(ZoneId.of("Europe/Moscow")).isAfter(newYearTarget());
         prepareQuestHud();
         try { openDatabase(); loadPlayers(); } catch (Exception ex) { getLogger().severe("Database startup failed: "+ex.getMessage()); getServer().getPluginManager().disablePlugin(this); return; }
         getServer().getPluginManager().registerEvents(this,this);
@@ -62,6 +66,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         long updateTicks=Math.max(20,getConfig().getLong("settings.sidebar-update-ticks",40));
         sidebarTask=Bukkit.getScheduler().runTaskTimer(this,()->Bukkit.getOnlinePlayers().forEach(this::updateSidebar),updateTicks,updateTicks);
         startHolidayCountdown();
+        winterSnowmen = new WinterSnowmen(this);
+        winterSnowmen.start();
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) new QuestPlaceholders().register();
         Bukkit.getOnlinePlayers().forEach(this::updateSidebar);
         getLogger().info("RulexSMP enabled.");
@@ -70,6 +76,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     @Override public void onDisable() {
         if(sidebarTask!=null)sidebarTask.cancel();
         if(holidayTask!=null)holidayTask.cancel();
+        if(winterSnowmen!=null)winterSnowmen.stop();
         if(db!=null)try{db.close();}catch(SQLException ignored){}
     }
 
@@ -271,6 +278,21 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         if(lore.length>0){List<String> l=new ArrayList<>();for(String x:lore)l.add(col(x));meta.setLore(l);}
         it.setItemMeta(meta);return it;
     }
+    private void applyWinterDefaults(){
+        getConfig().addDefault("holiday.world","world");
+        getConfig().addDefault("holiday.x",0);
+        getConfig().addDefault("holiday.y",80);
+        getConfig().addDefault("holiday.z",0);
+        getConfig().addDefault("snowmen.enabled",true);
+        getConfig().addDefault("snowmen.world","world");
+        getConfig().addDefault("snowmen.count",14);
+        getConfig().addDefault("snowmen.radius",300);
+        getConfig().addDefault("snowmen.detection-radius",14.0);
+        getConfig().addDefault("snowmen.cooldown-seconds",6);
+        getConfig().options().copyDefaults(true);
+        saveConfig();
+    }
+
     private void updateSidebar(Player p){
         Scoreboard board=Bukkit.getScoreboardManager().getNewScoreboard();
         Objective obj=board.registerNewObjective("rulex","dummy",col("&b&lRULEX &f&lSMP"));obj.setDisplaySlot(DisplaySlot.SIDEBAR);
@@ -311,7 +333,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
                     Location at=center.clone().add((Math.random()-0.5)*18,0,(Math.random()-0.5)*18);
                     Firework fw=(Firework)w.spawnEntity(at,EntityType.FIREWORK_ROCKET);
                     FireworkMeta fm=fw.getFireworkMeta();
-                    fm.addEffect(FireworkEffect.builder().withColor(Color.AQUA,Color.FUCHSIA,Color.YELLOW).withFade(Color.WHITE).with(FireworkEffect.Type.BALL_LARGE).trail(true).flicker(true).build());
+                    fm.addEffect(FireworkEffect.builder().withColor(org.bukkit.Color.AQUA,org.bukkit.Color.FUCHSIA,org.bukkit.Color.YELLOW).withFade(org.bukkit.Color.WHITE).with(FireworkEffect.Type.BALL_LARGE).trail(true).flicker(true).build());
                     fm.setPower(1+i%2);fw.setFireworkMeta(fm);
                 }
                 w.playSound(center,Sound.UI_TOAST_CHALLENGE_COMPLETE,1f,1f);
