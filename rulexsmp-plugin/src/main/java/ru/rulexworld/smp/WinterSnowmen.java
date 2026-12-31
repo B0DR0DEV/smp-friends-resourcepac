@@ -190,10 +190,62 @@ public final class WinterSnowmen implements Listener {
         player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.9f, 1.4f);
         player.spawnParticle(Particle.SNOWFLAKE,
                 player.getLocation().add(0, 1, 0), 18, 0.45, 0.5, 0.45, 0.02);
-        if (plugin instanceof RulexSMP rulex && rulex.caseSystem != null) {
-            rulex.caseSystem.giveRandomKey(player);
-        } else {
-            player.sendMessage("§b❄ §fСнеговик подарил тебе зимний подарок!");
+        startRewardRoulette(player);
+    }
+
+    private void startRewardRoulette(Player player) {
+        final String[] previews = {
+                "§e50 coins", "§bЖелезо ×8", "§aЗолотые яблоки ×2",
+                "§dАлмаз ×1", "§6КЛЮЧ ОТ КЕЙСА", "§fЕда ×8"
+        };
+        final Random random = new Random();
+        final boolean rareKey = random.nextDouble() < 0.35;
+        final int[] step = {0};
+        player.sendTitle("§b❄ СНЕГОВИК", "§7Крутится награда...", 0, 30, 5);
+        Bukkit.getScheduler().runTaskTimer(plugin, task -> {
+            if (!player.isOnline()) {
+                task.cancel();
+                return;
+            }
+            int index = random.nextInt(previews.length);
+            player.sendTitle("§b❄ ПОДАРОК", previews[index], 0, 8, 0);
+            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.45f, 0.8f + step[0] * 0.035f);
+            step[0]++;
+            if (step[0] >= 18) {
+                task.cancel();
+                if (rareKey) {
+                    if (plugin instanceof RulexSMP rulex && rulex.caseSystem != null) {
+                        rulex.caseSystem.giveRandomKey(player);
+                        player.sendTitle("§6✦ РЕДКАЯ НАГРАДА!", "§eКлюч от случайного кейса", 5, 45, 10);
+                    } else {
+                        player.sendMessage("§b❄ §fРедкий подарок: ключи временно недоступны.");
+                    }
+                } else {
+                    grantCommonReward(player, random);
+                }
+                player.spawnParticle(Particle.FIREWORK, player.getLocation().add(0, 1, 0), 28, .5, .5, .5, .04);
+                player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1.1f);
+            }
+        }, 0L, 3L);
+    }
+
+    private void grantCommonReward(Player player, Random random) {
+        int roll = random.nextInt(4);
+        if (roll == 0 && plugin instanceof RulexSMP rulex) {
+            int coins = 50 + random.nextInt(151);
+            rulex.setBalance(player.getUniqueId(), rulex.balance(player.getUniqueId()) + coins);
+            player.sendTitle("§aПОДАРОК!", "§e+" + coins + " coins", 5, 45, 10);
+            player.sendMessage("§b❄ §fСнеговик подарил §6" + coins + " coins§f!");
+            return;
         }
+        Material[] prizes = {Material.IRON_INGOT, Material.GOLDEN_CARROT, Material.COOKED_BEEF, Material.SNOW_BLOCK, Material.EXPERIENCE_BOTTLE};
+        Material prize = prizes[random.nextInt(prizes.length)];
+        int amount = prize == Material.IRON_INGOT ? 8 : prize == Material.EXPERIENCE_BOTTLE ? 4 : 2 + random.nextInt(5);
+        ItemStack stack = new ItemStack(prize, amount);
+        Map<Integer, ItemStack> overflow = player.getInventory().addItem(stack);
+        overflow.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
+        String label = amount + " × " + prize.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+        player.sendTitle("§aПОДАРОК!", "§f" + label, 5, 45, 10);
+        player.sendMessage("§b❄ §fСнеговик подарил: §a" + label + "§f.");
     }
 }
