@@ -117,9 +117,9 @@ final class AuctionSystem implements Listener {
                 "&7Выставляй предметы через &f/ah sell <цена>",
                 "&7Срок лота: &f7 дней",
                 "&7Баланс: &6" + plugin.balance(player.getUniqueId()) + " coins"));
-        int offset = page * 45;
+        int offset = page * 36;
         int found = 0;
-        try (PreparedStatement ps = db.prepareStatement("SELECT id,seller,seller_name,price,item,expires_at FROM auction_listings WHERE expires_at>? ORDER BY created_at DESC LIMIT 45 OFFSET ?")) {
+        try (PreparedStatement ps = db.prepareStatement("SELECT id,seller,seller_name,price,item,expires_at FROM auction_listings WHERE expires_at>? ORDER BY created_at DESC LIMIT 36 OFFSET ?")) {
             ps.setLong(1, System.currentTimeMillis()); ps.setInt(2, offset);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -135,7 +135,7 @@ final class AuctionSystem implements Listener {
                     lore.add(plugin.col(seller.equals(player.getUniqueId()) ? "&eЭто твой лот" : "&aНажми, чтобы купить"));
                     lore.add(plugin.col("&0ah_buy:" + id));
                     if (meta != null) { meta.setLore(lore); display.setItemMeta(meta); }
-                    inv.setItem(found++, display);
+                    inv.setItem(9 + found++, display);
                 }
             }
         } catch (SQLException | IllegalArgumentException ex) {
