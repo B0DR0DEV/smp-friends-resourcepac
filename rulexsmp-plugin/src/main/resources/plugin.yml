@@ -29,6 +29,9 @@ commands:
   ah:
     aliases: [auc, auction]
     description: Open the player auction or list an item
+  clan:
+    aliases: [clans]
+    description: Create and manage your clan
 permissions:
   rulexsmp.admin:
     default: op
