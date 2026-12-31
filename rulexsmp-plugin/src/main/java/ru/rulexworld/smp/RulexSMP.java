@@ -463,6 +463,10 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}
         switch(c){
             case "balance" -> p.sendMessage(col("&b&lRULEX SMP &8» &fБаланс: &a"+balance(p.getUniqueId())+" coins"));
+            case "ah" -> {
+                if (auctionSystem != null) auctionSystem.handleCommand(p, args);
+                else p.sendMessage(col("&cАукцион временно недоступен. Проверь консоль сервера."));
+            }
             case "shop" -> openShop(p,"armor");
             case "quests" -> {if(args.length>0&&args[0].equalsIgnoreCase("top"))showTop(p);else openQuests(p);}
             case "upgrader" -> openUpgrader(p);
@@ -518,6 +522,10 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     }
     private void openShop(Player p,String category){
         if(!Arrays.asList(categories).contains(category))category=categories[0];
+        if (category.equals("claims") && claimSystem == null) {
+            p.sendMessage(col("&cМагазин приватов не загрузился. Проверь ошибку Claim system startup failed в консоли."));
+            return;
+        }
         shopCategories.put(p.getUniqueId(),category);
         int page=shopPages.getOrDefault(p.getUniqueId(),0);
         List<Material> entries=shopMaterials(category);
@@ -550,6 +558,9 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         inv.setItem(53,item(Material.BARRIER,"&cЗакрыть магазин"));p.openInventory(inv);
     }
     private List<Material> shopMaterials(String category){
+        if (category.equals("claims")) {
+            return claimSystem == null ? new ArrayList<>() : claimSystem.materials();
+        }
         List<Material> result=new ArrayList<>();
         for(Material m:Material.values()){if(!m.isItem()||m.isAir()||isBlockedShopItem(m))continue;String n=m.name();
             boolean match=switch(category){
