@@ -258,8 +258,12 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     }
     long balance(UUID id){return balances.getOrDefault(id,(long)getConfig().getInt("settings.starting-coins",0));}
     void setBalance(UUID id,long value){
-        long v=Math.max(0,value); balances.put(id,v);
-        Bukkit.getScheduler().runTaskAsynchronously(this,()->{synchronized(db){try(PreparedStatement p=db.prepareStatement("INSERT INTO players(uuid,coins) VALUES(?,?) ON CONFLICT(uuid) DO UPDATE SET coins=excluded.coins")){p.setString(1,id.toString());p.setLong(2,v);p.executeUpdate();}catch(SQLException e){getLogger().warning("Could not save balance: "+e.getMessage());}}});
+        long v=Math.max(0,value);
+        synchronized(db){
+            try(PreparedStatement p=db.prepareStatement("INSERT INTO players(uuid,coins) VALUES(?,?) ON CONFLICT(uuid) DO UPDATE SET coins=excluded.coins")){
+                p.setString(1,id.toString());p.setLong(2,v);p.executeUpdate();balances.put(id,v);
+            }catch(SQLException e){getLogger().warning("Could not save balance: "+e.getMessage());}
+        }
     }
     Connection database(){return db;}
     void cacheBalance(UUID id,long value){balances.put(id,Math.max(0,value));}
