@@ -193,7 +193,7 @@ final class ClaimSystem implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPistonRetract(BlockPistonRetractEvent event) {
         for (Block block : event.getBlocks()) {
-            Block destination = block.getRelative(event.getDirection());
+            Block destination = block.getRelative(event.getDirection().getOppositeFace());
             if (isInsideClaim(block) || isInsideClaim(destination)) {
                 event.setCancelled(true);
                 return;
