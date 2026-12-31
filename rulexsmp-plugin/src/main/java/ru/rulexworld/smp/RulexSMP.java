@@ -54,6 +54,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     CaseSystem caseSystem;
     ClaimSystem claimSystem;
     AuctionSystem auctionSystem;
+    ClanSystem clanSystem;
+    PrivilegeSystem privilegeSystem;
     private boolean newYearCelebrated = false;
     private boolean spawnInviteSent = false;
 
@@ -64,7 +66,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         prepareQuestHud();
         try { openDatabase(); loadPlayers(); } catch (Exception ex) { getLogger().severe("Database startup failed: "+ex.getMessage()); getServer().getPluginManager().disablePlugin(this); return; }
         getServer().getPluginManager().registerEvents(this,this);
-        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader","cases","spawn","ah")) {
+        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader","cases","spawn","ah","clan")) {
             PluginCommand c=getCommand(cmd); if(c!=null)c.setExecutor(this);
         }
         long sidebarTicks=Math.max(20,getConfig().getLong("settings.sidebar-update-ticks",40));
@@ -79,6 +81,10 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         catch (SQLException ex) { getLogger().severe("Claim system startup failed: " + ex.getMessage()); }
         try { auctionSystem = new AuctionSystem(this); auctionSystem.register(); }
         catch (SQLException ex) { getLogger().severe("Auction system startup failed: " + ex.getMessage()); }
+        try { clanSystem = new ClanSystem(this); }
+        catch (SQLException ex) { getLogger().severe("Clan system startup failed: " + ex.getMessage()); }
+        try { privilegeSystem = new PrivilegeSystem(this); }
+        catch (SQLException ex) { getLogger().severe("Privilege system startup failed: " + ex.getMessage()); }
         winterSnowmen = new WinterSnowmen(this);
         winterSnowmen.start();
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) new QuestPlaceholders().register();
@@ -250,6 +256,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         try(Statement st=db.createStatement()){
             st.executeUpdate("CREATE TABLE IF NOT EXISTS players(uuid TEXT PRIMARY KEY, coins INTEGER NOT NULL DEFAULT 0)");
             st.executeUpdate("CREATE TABLE IF NOT EXISTS quest_progress(uuid TEXT NOT NULL, quest TEXT NOT NULL, amount INTEGER NOT NULL DEFAULT 0, claimed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(uuid,quest))");
+            st.executeUpdate("CREATE TABLE IF NOT EXISTS first_joins(uuid TEXT PRIMARY KEY, joined_at INTEGER NOT NULL)");
         }
     }
     private void loadPlayers() throws SQLException {
@@ -430,6 +437,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
         String c=command.getName().toLowerCase(Locale.ROOT);
         if(c.equals("rulesmp")){if(!(sender instanceof Player p)||!p.hasPermission("rulexsmp.admin")){sender.sendMessage(col("&cНет прав."));return true;}if(caseSystem!=null&&caseSystem.handleAdmin(p,args))return true;return admin(p,args);}
+        if(c.equals("clan")){if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}if(clanSystem!=null)clanSystem.handle(p,args);else p.sendMessage(col("&cСистема кланов временно недоступна."));return true;}
         if(c.equals("cases")){if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}caseSystem.openCases(p);return true;}
         if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}
         switch(c){
@@ -583,6 +591,24 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
                 countdownClocks.clear();getConfig().set("holiday.clocks",new ArrayList<String>());saveConfig();
                 p.sendMessage(col("&aВсе часы обратного отсчёта удалены."));
             }else p.sendMessage(col("&cИспользуй create или remove."));
+            return true;
+        }
+        if(a[0].equalsIgnoreCase("privilege")){
+            if(privilegeSystem==null){p.sendMessage(col("&cСистема привилегий недоступна."));return true;}
+            if(a.length>=6&&a[1].equalsIgnoreCase("create")){
+                boolean ok=privilegeSystem.create(a[2].toLowerCase(Locale.ROOT),a[3].replace('_',' '),a[4].replace('_',' '),a[5].replace('_',' '));
+                p.sendMessage(col(ok ? "&aПривилегия создана." : "&cНекорректный ID."));
+                return true;
+            }
+            if(a.length>=4&&a[1].equalsIgnoreCase("give")){
+                OfflinePlayer target=a[2].equalsIgnoreCase("me")?p:Bukkit.getOfflinePlayer(a[2]);
+                if(!target.isOnline()&&!target.hasPlayedBefore()){p.sendMessage(col("&cИгрок не найден."));return true;}
+                try{boolean ok=privilegeSystem.give(target.getUniqueId(),a[3].toLowerCase(Locale.ROOT));p.sendMessage(col(ok ? "&aПривилегия выдана игроку "+a[2] : "&cТакой привилегии нет."));}
+                catch(SQLException ex){p.sendMessage(col("&cНе удалось сохранить привилегию."));}
+                return true;
+            }
+            p.sendMessage(col("&e/rulesmp privilege create <id> <название_с_подчёркиваниями> <префикс> <текст_sidebar>"));
+            p.sendMessage(col("&e/rulesmp privilege give <ник|me> <id>"));
             return true;
         }
         if(a[0].equalsIgnoreCase("reload")){reloadConfig();p.sendMessage(col("&aКонфиг RulexSMP перезагружен."));return true;}
