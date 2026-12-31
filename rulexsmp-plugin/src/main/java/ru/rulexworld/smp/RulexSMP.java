@@ -325,6 +325,11 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         getConfig().addDefault("snowmen.radius",300);
         getConfig().addDefault("snowmen.detection-radius",14.0);
         getConfig().addDefault("snowmen.cooldown-seconds",6);
+        getConfig().addDefault("snowmen.gifts-per-cycle",50);
+        getConfig().addDefault("snowmen.vip-gifts-per-cycle",70);
+        getConfig().addDefault("snowmen.player-cooldown-seconds",600);
+        getConfig().addDefault("holiday.fireworks.enabled",true);
+        getConfig().addDefault("holiday.fireworks.interval-seconds",240);
         getConfig().addDefault("announcements.enabled",true);
         getConfig().addDefault("announcements.interval-minutes",10);
         getConfig().addDefault("announcements.messages",List.of(
