@@ -24,6 +24,8 @@ commands:
   cases:
     aliases: [case, crates]
     description: Open the RulexSMP cases
+  spawn:
+    description: Teleport to world spawn
 permissions:
   rulexsmp.admin:
     default: op
