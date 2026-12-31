@@ -46,7 +46,9 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private final Map<UUID,Integer> questPages = new ConcurrentHashMap<>();
     private final String[] categories = {"blocks","ores","armor","weapons","tools","food","mob_drops","misc"};
     private BukkitTask sidebarTask;
-    private BukkitTask holidayTask;\n    private boolean newYearCelebrated = false;\n    private boolean spawnInviteSent = false;
+    private BukkitTask holidayTask;
+    private boolean newYearCelebrated = false;
+    private boolean spawnInviteSent = false;
 
     @Override public void onEnable() {
         saveDefaultConfig();
