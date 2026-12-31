@@ -51,6 +51,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private BukkitTask announcementTask;
     private final List<TextDisplay> countdownClocks = new ArrayList<>();
     private WinterSnowmen winterSnowmen;
+    private CaseSystem caseSystem;
     private boolean newYearCelebrated = false;
     private boolean spawnInviteSent = false;
 
@@ -61,7 +62,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         prepareQuestHud();
         try { openDatabase(); loadPlayers(); } catch (Exception ex) { getLogger().severe("Database startup failed: "+ex.getMessage()); getServer().getPluginManager().disablePlugin(this); return; }
         getServer().getPluginManager().registerEvents(this,this);
-        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader")) {
+        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader","cases")) {
             PluginCommand c=getCommand(cmd); if(c!=null)c.setExecutor(this);
         }
         long sidebarTicks=Math.max(20,getConfig().getLong("settings.sidebar-update-ticks",40));
@@ -70,6 +71,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         startHolidayCountdown();
         startAnnouncements();
         loadCountdownClocks();
+        caseSystem = new CaseSystem(this);
+        caseSystem.start();
         winterSnowmen = new WinterSnowmen(this);
         winterSnowmen.start();
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) new QuestPlaceholders().register();
@@ -82,6 +85,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         if(holidayTask!=null)holidayTask.cancel();
         if(announcementTask!=null)announcementTask.cancel();
         if(winterSnowmen!=null)winterSnowmen.stop();
+        if(caseSystem!=null)caseSystem.stop();
         if(db!=null)try{db.close();}catch(SQLException ignored){}
     }
 
@@ -245,8 +249,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         try(Statement st=db.createStatement();ResultSet rs=st.executeQuery("SELECT uuid,coins FROM players")){while(rs.next())balances.put(UUID.fromString(rs.getString(1)),rs.getLong(2));}
         try(Statement st=db.createStatement();ResultSet rs=st.executeQuery("SELECT uuid,quest,amount,claimed FROM quest_progress")){while(rs.next()){ UUID id=UUID.fromString(rs.getString(1)); progress.computeIfAbsent(id,k->new ConcurrentHashMap<>()).put(rs.getString(2),rs.getInt(3)); if(rs.getInt(4)==1)claimedQuests.add(id+":"+rs.getString(2)); }}
     }
-    private long balance(UUID id){return balances.getOrDefault(id,(long)getConfig().getInt("settings.starting-coins",0));}
-    private void setBalance(UUID id,long value){
+    long balance(UUID id){return balances.getOrDefault(id,(long)getConfig().getInt("settings.starting-coins",0));}
+    void setBalance(UUID id,long value){
         long v=Math.max(0,value); balances.put(id,v);
         Bukkit.getScheduler().runTaskAsynchronously(this,()->{try(PreparedStatement p=db.prepareStatement("INSERT INTO players(uuid,coins) VALUES(?,?) ON CONFLICT(uuid) DO UPDATE SET coins=excluded.coins")){p.setString(1,id.toString());p.setLong(2,v);p.executeUpdate();}catch(SQLException e){getLogger().warning("Could not save balance: "+e.getMessage());}});
     }
@@ -276,7 +280,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         for(String key:qs.getKeys(false))if(!claimedQuests.contains(id+":"+key))return key;
         return null;
     }
-    private String col(String s){return ChatColor.translateAlternateColorCodes('&',s);}
+    String col(String s){return ChatColor.translateAlternateColorCodes('&',s);}
     private ItemStack item(Material m,String name,String... lore){
         ItemStack it=new ItemStack(m);ItemMeta meta=it.getItemMeta();meta.setDisplayName(col(name));
         if(m==Material.BLACK_STAINED_GLASS_PANE && name.trim().isEmpty()) meta.setItemModel(new NamespacedKey("rulexsmp","ui/panel_tile"));
@@ -412,7 +416,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     }
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
         String c=command.getName().toLowerCase(Locale.ROOT);
-        if(c.equals("rulesmp")){if(!(sender instanceof Player p)||!p.hasPermission("rulexsmp.admin")){sender.sendMessage(col("&cНет прав."));return true;}return admin(p,args);}
+        if(c.equals("rulesmp")){if(!(sender instanceof Player p)||!p.hasPermission("rulexsmp.admin")){sender.sendMessage(col("&cНет прав."));return true;}if(caseSystem!=null&&caseSystem.handleAdmin(p,args))return true;return admin(p,args);}
+        if(c.equals("cases")){if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}caseSystem.openCases(p);return true;}
         if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}
         switch(c){
             case "balance" -> p.sendMessage(col("&b&lRULEX SMP &8» &fБаланс: &a"+balance(p.getUniqueId())+" coins"));
