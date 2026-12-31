@@ -70,10 +70,23 @@ public final class WinterSnowmen implements Listener {
 
     private void spawnMissingSnowmen(World world) {
         int wanted = Math.max(0, Math.min(40, plugin.getConfig().getInt("snowmen.count", 14)));
-        long existing = world.getEntitiesByClass(Snowman.class).stream()
+        List<String> recordedLocations = new java.util.ArrayList<>(
+                plugin.getConfig().getStringList("snowmen.spawned"));
+        List<Snowman> loadedSnowmen = world.getEntitiesByClass(Snowman.class).stream()
                 .filter(snowman -> snowman.getScoreboardTags().contains(SNOWMAN_TAG))
-                .count();
-        if (existing >= wanted) return;
+                .toList();
+        if (recordedLocations.isEmpty()) {
+            for (Snowman snowman : loadedSnowmen) {
+                Location at = snowman.getLocation();
+                recordedLocations.add(world.getName() + "," + at.getBlockX() + "," + at.getBlockY() + "," + at.getBlockZ());
+            }
+        }
+        int existing = Math.max(loadedSnowmen.size(), recordedLocations.size());
+        if (existing >= wanted) {
+            plugin.getConfig().set("snowmen.spawned", recordedLocations);
+            plugin.saveConfig();
+            return;
+        }
 
         int radius = Math.max(32, Math.min(1500, plugin.getConfig().getInt("snowmen.radius", 300)));
         Location center = world.getSpawnLocation();
@@ -99,6 +112,8 @@ public final class WinterSnowmen implements Listener {
 
             world.spawn(spawnAt, Snowman.class, snowman -> {
                 snowman.setAI(false);
+                snowman.setGravity(false);
+                snowman.setCollidable(false);
                 snowman.setInvulnerable(true);
                 snowman.setPersistent(true);
                 snowman.setRemoveWhenFarAway(false);
@@ -107,9 +122,14 @@ public final class WinterSnowmen implements Listener {
                 snowman.setCustomName("§b❄ §fСнеговик §8• §6Подарок");
                 snowman.setCustomNameVisible(true);
             });
+            recordedLocations.add(world.getName() + "," + x + "," + ground.getY() + "," + z);
             created++;
         }
 
+        if (created > 0 || !recordedLocations.isEmpty()) {
+            plugin.getConfig().set("snowmen.spawned", recordedLocations);
+            plugin.saveConfig();
+        }
         plugin.getLogger().info("Winter event: " + created
                 + " stationary snowmen spawned in " + world.getName() + ".");
     }
