@@ -33,10 +33,90 @@ public final class WinterSnowmen implements Listener {
 
     private final JavaPlugin plugin;
     private final Map<UUID, Long> nextShotAt = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> giftCounts = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> playerCooldowns = new ConcurrentHashMap<>();
     private BukkitTask task;
+
+    private void initGiftLimits() {
+        try (java.sql.Statement st = ((RulexSMP) plugin).database().createStatement()) {
+            st.executeUpdate("CREATE TABLE IF NOT EXISTS snowman_limits (uuid TEXT PRIMARY KEY, gift_count INTEGER NOT NULL DEFAULT 0, cooldown_until INTEGER NOT NULL DEFAULT 0)");
+        } catch (java.sql.SQLException ex) {
+            plugin.getLogger().severe("Could not initialize snowman gift limits: " + ex.getMessage());
+        }
+    }
+
+    private int giftLimit(Player player) {
+        RulexSMP rulex = (RulexSMP) plugin;
+        boolean vip = rulex.privilegeSystem != null
+                && "vip".equalsIgnoreCase(rulex.privilegeSystem.id(player.getUniqueId()));
+        return Math.max(1, plugin.getConfig().getInt(vip
+                ? "snowmen.vip-gifts-per-cycle" : "snowmen.gifts-per-cycle", vip ? 70 : 50));
+    }
+
+    private long cooldownMillis() {
+        return Math.max(60, plugin.getConfig().getLong("snowmen.player-cooldown-seconds", 600)) * 1000L;
+    }
+
+    private boolean allowGift(Player player) {
+        UUID id = player.getUniqueId();
+        long now = System.currentTimeMillis();
+        long until = playerCooldowns.getOrDefault(id, 0L);
+        if (until > now) {
+            long left = Math.max(1, (until - now + 999) / 1000);
+            player.sendMessage("§b❄ §fСнеговики отдыхают для тебя ещё §e" + (left / 60) + " мин. " + (left % 60) + " сек.§f.");
+            return false;
+        }
+        if (until != 0L) {
+            playerCooldowns.remove(id);
+            giftCounts.remove(id);
+        }
+        int count = giftCounts.getOrDefault(id, 0) + 1;
+        int limit = giftLimit(player);
+        if (count >= limit) {
+            long next = now + cooldownMillis();
+            playerCooldowns.put(id, next);
+            giftCounts.remove(id);
+            player.sendMessage("§b❄ §fТы собрал §e" + limit + " подарков§f! Перерыв у снеговиков — §e"
+                    + Math.max(1, cooldownMillis() / 60000) + " минут§f. После него можно собирать снова.");
+            saveLimit(id, 0, next);
+        } else {
+            giftCounts.put(id, count);
+            player.sendMessage("§b❄ §7Подарков в этом цикле: §f" + count + "§7/§f" + limit);
+            saveLimit(id, count, 0L);
+        }
+        return true;
+    }
+
+    private void saveLimit(UUID id, int count, long until) {
+        try (java.sql.PreparedStatement ps = ((RulexSMP) plugin).database().prepareStatement(
+                "INSERT INTO snowman_limits(uuid,gift_count,cooldown_until) VALUES(?,?,?) ON CONFLICT(uuid) DO UPDATE SET gift_count=excluded.gift_count,cooldown_until=excluded.cooldown_until")) {
+            ps.setString(1, id.toString()); ps.setInt(2, count); ps.setLong(3, until); ps.executeUpdate();
+        } catch (java.sql.SQLException ex) {
+            plugin.getLogger().warning("Could not save snowman limit for " + id + ": " + ex.getMessage());
+        }
+    }
+
+    private void loadLimit(UUID id) {
+        if (giftCounts.containsKey(id) || playerCooldowns.containsKey(id)) return;
+        try (java.sql.PreparedStatement ps = ((RulexSMP) plugin).database().prepareStatement(
+                "SELECT gift_count,cooldown_until FROM snowman_limits WHERE uuid=?")) {
+            ps.setString(1, id.toString());
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    int count = rs.getInt("gift_count");
+                    long until = rs.getLong("cooldown_until");
+                    if (until > System.currentTimeMillis()) playerCooldowns.put(id, until);
+                    else if (count > 0) giftCounts.put(id, count);
+                }
+            }
+        } catch (java.sql.SQLException ex) {
+            plugin.getLogger().warning("Could not load snowman limit for " + id + ": " + ex.getMessage());
+        }
+    }
 
     public WinterSnowmen(JavaPlugin plugin) {
         this.plugin = plugin;
+        initGiftLimits();
     }
 
     public void start() {
@@ -187,6 +267,8 @@ public final class WinterSnowmen implements Listener {
 
         event.setCancelled(true);
         gift.remove();
+        loadLimit(player.getUniqueId());
+        if (!allowGift(player)) return;
         player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.9f, 1.4f);
         player.spawnParticle(Particle.SNOWFLAKE,
                 player.getLocation().add(0, 1, 0), 18, 0.45, 0.5, 0.45, 0.02);
