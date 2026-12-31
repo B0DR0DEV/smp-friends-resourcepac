@@ -48,6 +48,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private final String[] categories = {"blocks","ores","armor","weapons","tools","food","mob_drops","misc"};
     private BukkitTask sidebarTask;
     private BukkitTask holidayTask;
+    private BukkitTask announcementTask;
+    private final List<TextDisplay> countdownClocks = new ArrayList<>();
     private WinterSnowmen winterSnowmen;
     private boolean newYearCelebrated = false;
     private boolean spawnInviteSent = false;
@@ -66,6 +68,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         long updateTicks=Math.max(20,getConfig().getLong("settings.sidebar-update-ticks",40));
         sidebarTask=Bukkit.getScheduler().runTaskTimer(this,()->Bukkit.getOnlinePlayers().forEach(this::updateSidebar),updateTicks,updateTicks);
         startHolidayCountdown();
+        startAnnouncements();
+        loadCountdownClocks();
         winterSnowmen = new WinterSnowmen(this);
         winterSnowmen.start();
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) new QuestPlaceholders().register();
@@ -76,6 +80,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     @Override public void onDisable() {
         if(sidebarTask!=null)sidebarTask.cancel();
         if(holidayTask!=null)holidayTask.cancel();
+        if(announcementTask!=null)announcementTask.cancel();
         if(winterSnowmen!=null)winterSnowmen.stop();
         if(db!=null)try{db.close();}catch(SQLException ignored){}
     }
@@ -290,6 +295,15 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         getConfig().addDefault("snowmen.radius",300);
         getConfig().addDefault("snowmen.detection-radius",14.0);
         getConfig().addDefault("snowmen.cooldown-seconds",6);
+        getConfig().addDefault("announcements.enabled",true);
+        getConfig().addDefault("announcements.interval-minutes",10);
+        getConfig().addDefault("announcements.messages",List.of(
+            "&b&lRULEX SMP &8» &fЕсть идея для сервера? Предложи, что добавить или улучшить! &b/idea",
+            "&b&lRULEX SMP &8» &fХочешь заработать коины бесплатно? Выполняй задания и получай награды! &b/quests",
+            "&b&lRULEX SMP &8» &fУже накопил коины? Загляни в магазин и приобрети полезные предметы. &b/shop",
+            "&b&lRULEX SMP &8» &fПодписывайся на наш TikTok! Новости, ролики и жизнь сервера RulexSMP. &b@b0dr0dev"
+        ));
+        getConfig().addDefault("holiday.clocks",new ArrayList<String>());
         getConfig().options().copyDefaults(true);
         saveConfig();
     }
@@ -311,10 +325,61 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         long sec=d.getSeconds();
         return String.format(Locale.ROOT,"%02d:%02d:%02d",sec/3600,(sec%3600)/60,sec%60);
     }
+    private void startAnnouncements(){
+        if(announcementTask!=null)announcementTask.cancel();
+        if(!getConfig().getBoolean("announcements.enabled",true))return;
+        long interval=Math.max(1,getConfig().getLong("announcements.interval-minutes",10))*60L*20L;
+        announcementTask=Bukkit.getScheduler().runTaskTimer(this,()->{
+            List<String> messages=getConfig().getStringList("announcements.messages");
+            if(messages.isEmpty())return;
+            int index=getConfig().getInt("announcements.next-index",0);
+            if(index<0||index>=messages.size())index=0;
+            Bukkit.broadcastMessage(col(messages.get(index)));
+            getConfig().set("announcements.next-index",(index+1)%messages.size());
+            saveConfig();
+        },interval,interval);
+    }
+
+    private void loadCountdownClocks(){
+        for(World world:Bukkit.getWorlds()){
+            for(Entity entity:world.getEntities()){
+                if(entity.getScoreboardTags().contains("rulexsmp_countdown_clock"))entity.remove();
+            }
+        }
+        countdownClocks.clear();
+        for(String raw:getConfig().getStringList("holiday.clocks")){
+            String[] parts=raw.split(",");
+            if(parts.length!=4)continue;
+            World world=Bukkit.getWorld(parts[0]);
+            if(world==null)continue;
+            try{
+                Location location=new Location(world,Double.parseDouble(parts[1]),Double.parseDouble(parts[2]),Double.parseDouble(parts[3]));
+                spawnCountdownClock(location);
+            }catch(NumberFormatException ex){getLogger().warning("Invalid holiday clock location: "+raw);}
+        }
+    }
+
+    private void spawnCountdownClock(Location location){
+        TextDisplay display=(TextDisplay)location.getWorld().spawnEntity(location,EntityType.TEXT_DISPLAY);
+        display.addScoreboardTag("rulexsmp_countdown_clock");
+        display.setPersistent(true);
+        display.setGravity(false);
+        display.setBillboard(Display.Billboard.CENTER);
+        display.setSeeThrough(true);
+        display.setShadowed(true);
+        display.setAlignment(TextDisplay.TextAlignment.CENTER);
+        display.setText(col("&b&lRULEXSMP\n&fДо Нового года: &e"+holidayTimeText()));
+        countdownClocks.add(display);
+    }
+
     private void startHolidayCountdown(){
         holidayTask=Bukkit.getScheduler().runTaskTimer(this,()->{
             ZonedDateTime now=ZonedDateTime.now(ZoneId.of("Europe/Moscow"));
             long seconds=Duration.between(now,newYearTarget()).getSeconds();
+            for(TextDisplay display:new ArrayList<>(countdownClocks)){
+                if(display==null||!display.isValid())continue;
+                display.setText(col("&b&lRULEXSMP\n&fДо Нового года: &e"+holidayTimeText()));
+            }
             for(Player p:Bukkit.getOnlinePlayers()){
                 updateSidebar(p);
                 if(seconds<=60 && seconds>0 && !spawnInviteSent){
@@ -475,7 +540,23 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     }
     private void buy(Player p,String key){Material mat=Material.matchMaterial(key.toUpperCase(Locale.ROOT));if(mat==null||!mat.isItem()||isBlockedShopItem(mat))return;long price=shopPrice(mat);if(balance(p.getUniqueId())<price){p.sendMessage(col("&cНедостаточно coins. Нужно: "+price));return;}if(p.getInventory().firstEmpty()==-1){p.sendMessage(col("&cИнвентарь заполнен."));return;}setBalance(p.getUniqueId(),balance(p.getUniqueId())-price);p.getInventory().addItem(new ItemStack(mat));p.sendMessage(col("&aПокупка успешна: &f"+pretty(key)+" &7за &6"+price+" coins"));p.playSound(p.getLocation(),Sound.ENTITY_EXPERIENCE_ORB_PICKUP,0.7f,1.3f);}
     private boolean admin(Player p,String[] a){
-        if(a.length==0){p.sendMessage(col("&b/rulesmp give <ник> <coins>"));p.sendMessage(col("&b/rulesmp set <ник> <coins>"));p.sendMessage(col("&b/rulesmp reload"));return true;}
+        if(a.length==0){p.sendMessage(col("&b/rulesmp give <ник> <coins>"));p.sendMessage(col("&b/rulesmp set <ник> <coins>"));p.sendMessage(col("&b/rulesmp clock create|remove"));p.sendMessage(col("&b/rulesmp reload"));return true;}
+        if(a[0].equalsIgnoreCase("clock")){
+            if(a.length<2){p.sendMessage(col("&eИспользование: /rulesmp clock create или /rulesmp clock remove"));return true;}
+            if(a[1].equalsIgnoreCase("create")){
+                Location at=p.getLocation().clone().add(0,1.5,0);
+                String raw=at.getWorld().getName()+","+at.getX()+","+at.getY()+","+at.getZ();
+                List<String> clocks=new ArrayList<>(getConfig().getStringList("holiday.clocks"));
+                clocks.add(raw);getConfig().set("holiday.clocks",clocks);saveConfig();
+                spawnCountdownClock(at);
+                p.sendMessage(col("&aЧасы обратного отсчёта установлены в этой точке."));
+            }else if(a[1].equalsIgnoreCase("remove")){
+                for(TextDisplay display:new ArrayList<>(countdownClocks))if(display!=null&&display.isValid())display.remove();
+                countdownClocks.clear();getConfig().set("holiday.clocks",new ArrayList<String>());saveConfig();
+                p.sendMessage(col("&aВсе часы обратного отсчёта удалены."));
+            }else p.sendMessage(col("&cИспользуй create или remove."));
+            return true;
+        }
         if(a[0].equalsIgnoreCase("reload")){reloadConfig();p.sendMessage(col("&aКонфиг RulexSMP перезагружен."));return true;}
         if(a.length<3){p.sendMessage(col("&cНедостаточно аргументов."));return true;}
         Player target=Bukkit.getPlayerExact(a[1]);if(target==null){p.sendMessage(col("&cИгрок должен быть онлайн."));return true;}
