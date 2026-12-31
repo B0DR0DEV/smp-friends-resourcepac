@@ -1,0 +1,45 @@
+package ru.rulexworld.smp;
+
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.scoreboard.Scoreboard;
+import org.bukkit.scoreboard.Team;
+import java.sql.*;
+import java.util.*;
+
+final class PrivilegeSystem {
+    private final RulexSMP plugin;
+    private final Connection db;
+    PrivilegeSystem(RulexSMP plugin)throws SQLException{
+        this.plugin=plugin;db=plugin.database();
+        try(Statement st=db.createStatement()){st.executeUpdate("CREATE TABLE IF NOT EXISTS player_privileges(uuid TEXT PRIMARY KEY,privilege_id TEXT NOT NULL,granted_at INTEGER NOT NULL)");}
+        plugin.getConfig().addDefault("privileges.definitions.member.name","Игрок");
+        plugin.getConfig().addDefault("privileges.definitions.member.prefix","&7");
+        plugin.getConfig().addDefault("privileges.definitions.member.sidebar","&7Игрок");
+        plugin.getConfig().addDefault("privileges.default","member");
+        plugin.getConfig().options().copyDefaults(true);plugin.saveConfig();
+    }
+    String id(UUID uuid){synchronized(db){try(PreparedStatement ps=db.prepareStatement("SELECT privilege_id FROM player_privileges WHERE uuid=?")){ps.setString(1,uuid.toString());try(ResultSet rs=ps.executeQuery()){if(rs.next())return rs.getString(1);}}catch(SQLException ex){plugin.getLogger().warning("Privilege lookup: "+ex.getMessage());}}return plugin.getConfig().getString("privileges.default","member");}
+    String name(UUID uuid){return plugin.getConfig().getString("privileges.definitions."+id(uuid)+".name",id(uuid));}
+    String prefix(UUID uuid){return plugin.col(plugin.getConfig().getString("privileges.definitions."+id(uuid)+".prefix","&7"));}
+    String sidebar(UUID uuid){return plugin.col(plugin.getConfig().getString("privileges.definitions."+id(uuid)+".sidebar",name(uuid)));}
+    boolean create(String id,String name,String prefix,String sidebar){
+        if(!id.matches("[a-z0-9_-]{2,20}"))return false;
+        String path="privileges.definitions."+id;
+        plugin.getConfig().set(path+".name",name);plugin.getConfig().set(path+".prefix",prefix);plugin.getConfig().set(path+".sidebar",sidebar);plugin.saveConfig();return true;
+    }
+    boolean give(UUID uuid,String id)throws SQLException{
+        if(!plugin.getConfig().isConfigurationSection("privileges.definitions."+id))return false;
+        synchronized(db){try(PreparedStatement ps=db.prepareStatement("INSERT INTO player_privileges(uuid,privilege_id,granted_at) VALUES(?,?,?) ON CONFLICT(uuid) DO UPDATE SET privilege_id=excluded.privilege_id,granted_at=excluded.granted_at")){ps.setString(1,uuid.toString());ps.setString(2,id);ps.setLong(3,System.currentTimeMillis());ps.executeUpdate();}}
+        Player p=Bukkit.getPlayer(uuid);if(p!=null)plugin.updatePlayerPresentation(p);return true;
+    }
+    void applyNameTag(Player p,Scoreboard board){
+        String id=id(p.getUniqueId());String teamName=("rx_"+id).substring(0,Math.min(16,("rx_"+id).length()));
+        Team team=board.getTeam(teamName);if(team==null)team=board.registerNewTeam(teamName);
+        team.prefix(prefix(p.getUniqueId()));team.addEntry(p.getName());
+    }
+    List<String> rewardIds(){
+        var section=plugin.getConfig().getConfigurationSection("privileges.definitions");if(section==null)return List.of();
+        List<String> out=new ArrayList<>(section.getKeys(false));out.remove("member");return out;
+    }
+}
