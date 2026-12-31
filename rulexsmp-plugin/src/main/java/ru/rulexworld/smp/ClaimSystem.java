@@ -166,24 +166,22 @@ final class ClaimSystem implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onTntExplode(EntityExplodeEvent event) {
-        if (!(event.getEntity() instanceof TNTPrimed)) return;
-        processExplosion(event.blockList());
+    public void onEntityExplode(EntityExplodeEvent event) {
+        processExplosion(event.blockList(), event.getEntity() instanceof TNTPrimed);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockExplode(BlockExplodeEvent event) {
-        if (event.getBlock().getType() != Material.TNT) return;
-        processExplosion(event.blockList());
+        processExplosion(event.blockList(), event.getBlock().getType() == Material.TNT);
     }
 
-    private void processExplosion(List<Block> blocks) {
+    private void processExplosion(List<Block> blocks, boolean allowClaimBreak) {
         Set<Long> removed = new HashSet<>();
         for (Block block : new ArrayList<>(blocks)) {
             Claim claim = at(block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
             if (claim == null) continue;
             boolean marker = block.getX() == claim.x && block.getY() == claim.y && block.getZ() == claim.z;
-            if (marker) removed.add(claim.id);
+            if (marker && allowClaimBreak) removed.add(claim.id);
             else blocks.remove(block);
         }
         for (Long id : removed) {
