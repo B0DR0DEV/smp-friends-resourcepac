@@ -514,6 +514,18 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         if(c.equals("cases")){if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}caseSystem.openCases(p);return true;}
         if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}
         switch(c){
+            case "spawn" -> {
+                World spawnWorld = Bukkit.getWorld(getConfig().getString("settings.spawn-world", "world"));
+                if (spawnWorld == null) spawnWorld = Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().get(0);
+                if (spawnWorld == null) {
+                    p.sendMessage(col("&cМир спавна недоступен. Сообщи администрации."));
+                } else {
+                    Location target = spawnWorld.getSpawnLocation();
+                    p.teleportAsync(target).thenAccept(ok -> Bukkit.getScheduler().runTask(this, () -> {
+                        if (p.isOnline()) p.sendMessage(col(ok ? "&b✦ &aТы телепортирован на спавн RulexSMP!" : "&cНе удалось телепортироваться на спавн."));
+                    }));
+                }
+            }
             case "balance" -> p.sendMessage(col("&b&lRULEX SMP &8» &fБаланс: &a"+balance(p.getUniqueId())+" coins"));
             case "ah" -> {
                 if (auctionSystem != null) auctionSystem.handleCommand(p, args);
