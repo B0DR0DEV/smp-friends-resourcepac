@@ -157,6 +157,7 @@ final class AuctionSystem implements Listener {
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || !clicked.hasItemMeta()) return;
         ItemMeta meta = clicked.getItemMeta();
+        if (event.getRawSlot() == 49) { player.closeInventory(); return; }
         if (meta == null || meta.getLore() == null) return;
         for (String line : meta.getLore()) {
             String plain = ChatColor.stripColor(line);
