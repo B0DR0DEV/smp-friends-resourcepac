@@ -488,7 +488,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         Inventory inv=Bukkit.createInventory(null,54,col("&0✦ RULEX SMP &8/ &bМАГАЗИН"));
         for(int slot=0;slot<54;slot++)inv.setItem(slot,item(Material.BLACK_STAINED_GLASS_PANE," "));
         inv.setItem(4,item(Material.NETHER_STAR,"&b&lRULEX MARKET","&8━━━━━━━━━━━━━━━━","&7Предметов в каталоге: &f"+entries.size(),"&7Баланс: &a"+balance(p.getUniqueId())+" coins","&7Страница: &f"+(page+1)+"&7/&f"+pages));
-        for(int k=0;k<categories.length;k++){
+        for(int k=0;k<categories.length-1;k++){
             boolean selected=categories[k].equals(category);
             Material icon=switch(categories[k]){
                 case "blocks"->Material.BRICKS;case "ores"->Material.DIAMOND;case "armor"->Material.DIAMOND_CHESTPLATE;case "weapons"->Material.DIAMOND_SWORD;
@@ -496,6 +496,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             };
             inv.setItem(45+k,item(selected?Material.LIGHT_BLUE_STAINED_GLASS_PANE:icon,(selected?"&b&l◆ ":"&7")+categoryName(categories[k]),"&8Нажми, чтобы открыть"));
         }
+        inv.setItem(44,item(category.equals("claims")?Material.LIGHT_BLUE_STAINED_GLASS_PANE:Material.IRON_BLOCK,(category.equals("claims")?"&b&l◆ ":"&7")+"Приваты","&8Нажми, чтобы открыть"));
         int from=page*28,to=Math.min(entries.size(),from+28),slot=10;
         for(int k=from;k<to;k++){while(slot%9==0||slot%9==8)slot++;Material m=entries.get(k);
             if(category.equals("claims") && claimSystem!=null){
@@ -540,7 +541,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             if(clean.equals("shop_prev")){shopPages.merge(p.getUniqueId(),-1,Integer::sum);openShop(p,shopCategories.getOrDefault(p.getUniqueId(),categories[0]));return;}
             if(clean.equals("quest_prev")){questPages.merge(p.getUniqueId(),-1,Integer::sum);openQuests(p);return;}if(clean.equals("quest_next")){questPages.merge(p.getUniqueId(),1,Integer::sum);openQuests(p);return;}
             if(clean.equals("shop_next")){shopPages.merge(p.getUniqueId(),1,Integer::sum);openShop(p,shopCategories.getOrDefault(p.getUniqueId(),categories[0]));return;}}
-        if(title.toUpperCase(Locale.ROOT).contains("МАГАЗИН")&&e.getRawSlot()>=45&&e.getRawSlot()<45+categories.length){shopPages.put(p.getUniqueId(),0);openShop(p,categories[e.getRawSlot()-45]);return;}
+        if(title.toUpperCase(Locale.ROOT).contains("МАГАЗИН")&&e.getRawSlot()==44){shopPages.put(p.getUniqueId(),0);openShop(p,"claims");return;}
+        if(title.toUpperCase(Locale.ROOT).contains("МАГАЗИН")&&e.getRawSlot()>=45&&e.getRawSlot()<45+categories.length-1){shopPages.put(p.getUniqueId(),0);openShop(p,categories[e.getRawSlot()-45]);return;}
         if(e.getRawSlot()==53)p.closeInventory();
     }
     private void claimQuest(Player p,String key){
