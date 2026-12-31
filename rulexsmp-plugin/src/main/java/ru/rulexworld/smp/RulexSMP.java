@@ -280,6 +280,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     }
     private void applyWinterDefaults(){
         getConfig().addDefault("holiday.world","world");
+        getConfig().addDefault("holiday.use-custom-location",false);
         getConfig().addDefault("holiday.x",0);
         getConfig().addDefault("holiday.y",80);
         getConfig().addDefault("holiday.z",0);
@@ -328,7 +329,10 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
                 Bukkit.broadcastMessage(col("&6&l✦ С НОВЫМ 2027 ГОДОМ, RULEXSMP! ✦"));
                 World w=Bukkit.getWorld(getConfig().getString("holiday.world","world"));
                 if(w==null)w=Bukkit.getWorlds().get(0);
-                Location center=new Location(w,getConfig().getDouble("holiday.x",0),getConfig().getDouble("holiday.y",80),getConfig().getDouble("holiday.z",0));
+                Location center=w.getSpawnLocation();
+                if(getConfig().getBoolean("holiday.use-custom-location",false)){
+                    center=new Location(w,getConfig().getDouble("holiday.x",0),getConfig().getDouble("holiday.y",80),getConfig().getDouble("holiday.z",0));
+                }
                 for(int i=0;i<8;i++){
                     Location at=center.clone().add((Math.random()-0.5)*18,0,(Math.random()-0.5)*18);
                     Firework fw=(Firework)w.spawnEntity(at,EntityType.FIREWORK_ROCKET);
