@@ -172,11 +172,9 @@ final class CaseSystem implements Listener {
             return amount + " coins";
         }
         if (type.equals("privileges")) {
-            List<String> commands = plugin.getConfig().getStringList("cases.privileges.commands");
-            if (commands.isEmpty()) return "Призы не настроены — обратись к администрации.";
-            String command = commands.get(random.nextInt(commands.size())).replace("%player%", player.getName());
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
-            return "Привилегия выдана (см. сообщение от сервера)";
+            if(plugin.privilegeSystem==null || !plugin.privilegeSystem.grantRandom(player))
+                return "Призы не настроены — обратись к администрации.";
+            return "Новая привилегия: "+plugin.privilegeSystem.name(player.getUniqueId());
         }
         List<String> rewards = plugin.getConfig().getStringList(type.equals("kits") ? "cases.kits.rewards" : "cases.donate.rewards");
         if (rewards.isEmpty()) return "Призы не настроены — обратись к администрации.";
