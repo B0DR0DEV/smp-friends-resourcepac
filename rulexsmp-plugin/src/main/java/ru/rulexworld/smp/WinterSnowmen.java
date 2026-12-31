@@ -8,12 +8,12 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Snowball;
 import org.bukkit.entity.Snowman;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
-import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class WinterSnowmen implements Listener {
     private static final String SNOWMAN_TAG = "rulexsmp_winter_snowman";
-    private static final String GIFT_TAG = "rulexsmp_gift_projectile";
+    private static final String GIFT_TAG = "rulexsmp_winter_gift";
 
     private final JavaPlugin plugin;
     private final Map<UUID, Long> nextShotAt = new ConcurrentHashMap<>();
@@ -85,8 +85,6 @@ public final class WinterSnowmen implements Listener {
         while (existing + created < wanted && attempts++ < maxAttempts) {
             int x = center.getBlockX() + random.nextInt(radius * 2 + 1) - radius;
             int z = center.getBlockZ() + random.nextInt(radius * 2 + 1) - radius;
-
-            // Do not force-load hundreds of chunks during server startup.
             if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
 
             Block ground = world.getHighestBlockAt(x, z);
@@ -116,6 +114,15 @@ public final class WinterSnowmen implements Listener {
                 + " stationary snowmen spawned in " + world.getName() + ".");
     }
 
+    private ItemStack createGift() {
+        ItemStack gift = new ItemStack(Material.CHEST);
+        ItemMeta meta = gift.getItemMeta();
+        meta.setDisplayName("§6§lПОДАРОК ОТ СНЕГОВИКА");
+        meta.setLore(List.of("§7С Новым годом от RULEXSMP!", "§8Зимний сувенир"));
+        gift.setItemMeta(meta);
+        return gift;
+    }
+
     private void tickSnowmen() {
         long now = System.currentTimeMillis();
         double range = Math.max(4.0, plugin.getConfig().getDouble("snowmen.detection-radius", 14.0));
@@ -138,16 +145,11 @@ public final class WinterSnowmen implements Listener {
 
                 Vector velocity = target.getEyeLocation().toVector()
                         .subtract(snowman.getEyeLocation().toVector())
-                        .normalize().multiply(0.95);
-                Snowball giftProjectile = snowman.launchProjectile(Snowball.class, velocity);
-                giftProjectile.addScoreboardTag(GIFT_TAG);
-
-                ItemStack snowballItem = new ItemStack(Material.SNOWBALL);
-                ItemMeta snowballMeta = snowballItem.getItemMeta();
-                snowballMeta.setDisplayName("§6Подарок от снеговика");
-                snowballItem.setItemMeta(snowballMeta);
-                giftProjectile.setItem(snowballItem);
-
+                        .normalize().multiply(0.85);
+                Item gift = world.dropItem(snowman.getEyeLocation(), createGift());
+                gift.setVelocity(velocity);
+                gift.setPickupDelay(10);
+                gift.addScoreboardTag(GIFT_TAG);
                 nextShotAt.put(snowman.getUniqueId(), now + cooldown);
             }
         }
@@ -155,20 +157,14 @@ public final class WinterSnowmen implements Listener {
     }
 
     @EventHandler
-    public void onGiftProjectileHit(ProjectileHitEvent event) {
-        if (!(event.getEntity() instanceof Snowball projectile)
-                || !projectile.getScoreboardTags().contains(GIFT_TAG)) return;
+    public void onGiftPickup(EntityPickupItemEvent event) {
+        Item gift = event.getItem();
+        if (!gift.getScoreboardTags().contains(GIFT_TAG)) return;
+        if (!(event.getEntity() instanceof Player player)) {
+            event.setCancelled(true);
+            return;
+        }
 
-        projectile.remove();
-        if (!(event.getHitEntity() instanceof Player player)) return;
-
-        ItemStack gift = new ItemStack(Material.CHEST);
-        ItemMeta meta = gift.getItemMeta();
-        meta.setDisplayName("§6§lПОДАРОК ОТ СНЕГОВИКА");
-        meta.setLore(List.of("§7С Новым годом от RULEXSMP!", "§8Зимний сувенир"));
-        gift.setItemMeta(meta);
-
-        player.getWorld().dropItemNaturally(player.getLocation().add(0, 0.2, 0), gift);
         player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.9f, 1.4f);
         player.spawnParticle(Particle.SNOWFLAKE,
                 player.getLocation().add(0, 1, 0), 18, 0.45, 0.5, 0.45, 0.02);
