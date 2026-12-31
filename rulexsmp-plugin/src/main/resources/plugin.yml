@@ -1,9 +1,9 @@
 name: RulexSMP
-version: 1.3.0
+version: 1.4.0
 main: ru.rulexworld.smp.RulexSMP
 api-version: '1.21'
 author: B0DR0DEV
-description: Economy, quests, shop, New Year countdown and winter snowmen for RULEX SMP
+description: Economy, clans, custom privileges, cases, quests and shop for RULEX SMP
 softdepend: [PlaceholderAPI]
 loadbefore: [BetterHud]
 commands:
