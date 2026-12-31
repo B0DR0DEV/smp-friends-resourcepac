@@ -34,7 +34,7 @@ final class ClanSystem {
         String name=a[1].trim(),tag=a[2].trim().toUpperCase(Locale.ROOT);
         if(name.length()<3||name.length()>16||!name.matches("[A-Za-zА-Яа-яЁё0-9_]+")||tag.length()<2||tag.length()>5||!tag.matches("[A-ZА-ЯЁ0-9]+")){p.sendMessage(plugin.col("&cНазвание: 3–16 символов, тег: 2–5 букв/цифр."));return;}
         try{synchronized(db){
-            if(clanOf(p.getUniqueId())!=null){p.sendMessage(plugin.col("&cТы уже состоишь в клане."));return;}
+            if(clanOf(p.getUniqueId())!=0){p.sendMessage(plugin.col("&cТы уже состоишь в клане."));return;}
             try(PreparedStatement ps=db.prepareStatement("INSERT INTO clans(name,tag,owner,created_at) VALUES(?,?,?,?)",Statement.RETURN_GENERATED_KEYS)){
                 ps.setString(1,name);ps.setString(2,tag);ps.setString(3,p.getUniqueId().toString());ps.setLong(4,System.currentTimeMillis());ps.executeUpdate();
                 try(ResultSet rs=ps.getGeneratedKeys()){if(rs.next())try(PreparedStatement m=db.prepareStatement("INSERT INTO clan_members(uuid,clan_id,role,joined_at) VALUES(?,?,'OWNER',?)")){m.setString(1,p.getUniqueId().toString());m.setLong(2,rs.getLong(1));m.setLong(3,System.currentTimeMillis());m.executeUpdate();}}
@@ -45,7 +45,7 @@ final class ClanSystem {
         if(a.length<2){p.sendMessage(plugin.col("&e/clan invite <игрок>"));return;}
         Player target=Bukkit.getPlayerExact(a[1]);if(target==null){p.sendMessage(plugin.col("&cИгрок должен быть онлайн."));return;}
         try{long id=ownedClan(p.getUniqueId());if(id==0){p.sendMessage(plugin.col("&cПриглашать может только владелец клана."));return;}
-            if(clanOf(target.getUniqueId())!=null){p.sendMessage(plugin.col("&cИгрок уже состоит в клане."));return;}
+            if(clanOf(target.getUniqueId())!=0){p.sendMessage(plugin.col("&cИгрок уже состоит в клане."));return;}
             invites.put(target.getUniqueId(),Long.toString(id));
             target.sendMessage(plugin.col("&bТебя пригласили в клан &f"+clanName(id)+"&b. Напиши &f/clan accept"));
             p.sendMessage(plugin.col("&aПриглашение отправлено игроку &f"+target.getName()));
@@ -53,7 +53,7 @@ final class ClanSystem {
     }
     private void accept(Player p){
         String raw=invites.remove(p.getUniqueId());if(raw==null){p.sendMessage(plugin.col("&cУ тебя нет активных приглашений."));return;}
-        try{synchronized(db){if(clanOf(p.getUniqueId())!=null){p.sendMessage(plugin.col("&cТы уже в клане."));return;}
+        try{synchronized(db){if(clanOf(p.getUniqueId())!=0){p.sendMessage(plugin.col("&cТы уже в клане."));return;}
             try(PreparedStatement ps=db.prepareStatement("INSERT INTO clan_members(uuid,clan_id,role,joined_at) VALUES(?,?,'MEMBER',?)")){ps.setString(1,p.getUniqueId().toString());ps.setLong(2,Long.parseLong(raw));ps.setLong(3,System.currentTimeMillis());ps.executeUpdate();}
         }p.sendMessage(plugin.col("&aТы вступил в клан &b"+clanName(Long.parseLong(raw))));}catch(SQLException ex){p.sendMessage(plugin.col("&cНе удалось вступить в клан."));}
     }
