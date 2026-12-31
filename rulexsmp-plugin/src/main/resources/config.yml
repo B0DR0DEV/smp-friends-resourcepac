@@ -314,3 +314,9 @@ upgrader:
       price: 200
     efficiency:
       price: 250
+
+\nholiday:
+  world: world
+  x: 0
+  y: 80
+  z: 0
