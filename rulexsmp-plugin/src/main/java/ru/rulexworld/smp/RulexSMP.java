@@ -33,6 +33,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.sql.*;
 import java.util.*;
+import java.time.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class RulexSMP extends JavaPlugin implements Listener, CommandExecutor {
@@ -44,7 +45,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private final Map<UUID,String> shopCategories = new ConcurrentHashMap<>();
     private final Map<UUID,Integer> questPages = new ConcurrentHashMap<>();
     private final String[] categories = {"blocks","ores","armor","weapons","tools","food","mob_drops","misc"};
-    private BukkitTask sidebarTask;
+    private BukkitTask sidebarTask;\n    private BukkitTask holidayTask;\n    private boolean newYearCelebrated = false;\n    private boolean spawnInviteSent = false;
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -63,7 +64,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     }
 
     @Override public void onDisable() {
-        if(sidebarTask!=null)sidebarTask.cancel();
+        if(sidebarTask!=null)sidebarTask.cancel();\n        if(holidayTask!=null)holidayTask.cancel();
         if(db!=null)try{db.close();}catch(SQLException ignored){}
     }
 
@@ -268,9 +269,50 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private void updateSidebar(Player p){
         Scoreboard board=Bukkit.getScoreboardManager().getNewScoreboard();
         Objective obj=board.registerNewObjective("rulex","dummy",col("&b&lRULEX &f&lSMP"));obj.setDisplaySlot(DisplaySlot.SIDEBAR);
-        String[] lines={col("&8&m----------------"),col("&fИгрок: &b"+p.getName()),col("&fБаланс: &a"+balance(p.getUniqueId())+" coins"),col("&7 "),col("&bplay.rulexworld.ru"),col("&8&m----------------")};
+        String timer = holidayTimeText();
+        String[] lines={col("&8&m----------------"),col("&fИгрок: &b"+p.getName()),col("&fБаланс: &a"+balance(p.getUniqueId())+" coins"),col("&7 "),col("&b✦ НОВЫЙ ГОД ✦"),col("&fДо праздника:"),col("&e"+timer),col("&7 "),col("&bplay.rulexworld.ru"),col("&8&m----------------")};
         int score=lines.length;for(String line:lines){String unique=line;while(board.getEntries().contains(unique))unique+="§r";obj.getScore(unique).setScore(score--);}
         p.setScoreboard(board);
+    }
+    private ZonedDateTime newYearTarget(){
+        return ZonedDateTime.of(2027,1,1,0,0,0,0,ZoneId.of("Europe/Moscow"));
+    }
+    private String holidayTimeText(){
+        Duration d=Duration.between(ZonedDateTime.now(ZoneId.of("Europe/Moscow")),newYearTarget());
+        if(d.isNegative()||d.isZero())return "00:00:00";
+        long sec=d.getSeconds();
+        return String.format(Locale.ROOT,"%02d:%02d:%02d",sec/3600,(sec%3600)/60,sec%60);
+    }
+    private void startHolidayCountdown(){
+        holidayTask=Bukkit.getScheduler().runTaskTimer(this,()->{
+            ZonedDateTime now=ZonedDateTime.now(ZoneId.of("Europe/Moscow"));
+            long seconds=Duration.between(now,newYearTarget()).getSeconds();
+            for(Player p:Bukkit.getOnlinePlayers()){
+                updateSidebar(p);
+                if(seconds<=60 && seconds>0 && !spawnInviteSent){
+                    net.kyori.adventure.text.Component msg=net.kyori.adventure.text.Component.text("✦ До Нового года меньше минуты! ").color(net.kyori.adventure.text.format.NamedTextColor.GOLD)
+                      .append(net.kyori.adventure.text.Component.text("[ТЕЛЕПОРТИРОВАТЬСЯ НА СПАВН]").color(net.kyori.adventure.text.format.NamedTextColor.GREEN).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD).clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/spawn")));
+                    p.sendMessage(msg);
+                }
+            }
+            if(seconds<=60 && seconds>0)spawnInviteSent=true;
+            if(seconds<=0 && !newYearCelebrated){
+                newYearCelebrated=true;
+                Bukkit.broadcastMessage(col("&6&l✦ С НОВЫМ 2027 ГОДОМ, RULEXSMP! ✦"));
+                World w=Bukkit.getWorld(getConfig().getString("holiday.world","world"));
+                if(w==null)w=Bukkit.getWorlds().get(0);
+                Location center=new Location(w,getConfig().getDouble("holiday.x",0),getConfig().getDouble("holiday.y",80),getConfig().getDouble("holiday.z",0));
+                for(int i=0;i<8;i++){
+                    Location at=center.clone().add((Math.random()-0.5)*18,0,(Math.random()-0.5)*18);
+                    Firework fw=(Firework)w.spawnEntity(at,EntityType.FIREWORK_ROCKET);
+                    FireworkMeta fm=fw.getFireworkMeta();
+                    fm.addEffect(FireworkEffect.builder().withColor(Color.AQUA,Color.FUCHSIA,Color.YELLOW).withFade(Color.WHITE).with(FireworkEffect.Type.BALL_LARGE).trail(true).flicker(true).build());
+                    fm.setPower(1+i%2);fw.setFireworkMeta(fm);
+                }
+                w.playSound(center,Sound.UI_TOAST_CHALLENGE_COMPLETE,1f,1f);
+                w.spawnParticle(Particle.FIREWORK,center.clone().add(0,3,0),120,5,4,5,0.08);
+            }
+        },1L,20L);
     }
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
         String c=command.getName().toLowerCase(Locale.ROOT);
