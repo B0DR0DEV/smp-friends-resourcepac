@@ -317,6 +317,7 @@ upgrader:
 
 holiday:
   world: world
+  use-custom-location: false
   x: 0
   y: 80
   z: 0
