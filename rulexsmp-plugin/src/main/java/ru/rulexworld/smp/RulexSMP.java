@@ -56,6 +56,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     AuctionSystem auctionSystem;
     ClanSystem clanSystem;
     PrivilegeSystem privilegeSystem;
+    TravelSystem travelSystem;
     private boolean newYearCelebrated = false;
     private boolean spawnInviteSent = false;
 
@@ -66,6 +67,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         prepareQuestHud();
         try { openDatabase(); loadPlayers(); } catch (Exception ex) { getLogger().severe("Database startup failed: "+ex.getMessage()); getServer().getPluginManager().disablePlugin(this); return; }
         getServer().getPluginManager().registerEvents(this,this);
+        try { travelSystem = new TravelSystem(this); travelSystem.register(); }
+        catch (SQLException ex) { getLogger().severe("Travel system startup failed: " + ex.getMessage()); }
         for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader","cases","spawn","ah","clan")) {
             PluginCommand c=getCommand(cmd); if(c!=null)c.setExecutor(this);
         }
