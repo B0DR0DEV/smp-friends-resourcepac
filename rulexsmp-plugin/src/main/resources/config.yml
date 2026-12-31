@@ -316,6 +316,7 @@ upgrader:
       price: 250
 
 holiday:
+  clocks: []
   world: world
   use-custom-location: false
   x: 0
@@ -329,3 +330,13 @@ snowmen:
   radius: 300
   detection-radius: 14.0
   cooldown-seconds: 6
+
+announcements:
+  enabled: true
+  interval-minutes: 10
+  next-index: 0
+  messages:
+    - '&b&lRULEX SMP &8» &fЕсть идея для сервера? Предложи, что добавить или улучшить! &b/idea'
+    - '&b&lRULEX SMP &8» &fХочешь заработать коины бесплатно? Выполняй задания и получай награды! &b/quests'
+    - '&b&lRULEX SMP &8» &fУже накопил коины? Загляни в магазин и приобрети полезные предметы. &b/shop'
+    - '&b&lRULEX SMP &8» &fПодписывайся на наш TikTok! Новости, ролики и жизнь сервера RulexSMP. &b@b0dr0dev'
