@@ -42,4 +42,9 @@ final class PrivilegeSystem {
         var section=plugin.getConfig().getConfigurationSection("privileges.definitions");if(section==null)return List.of();
         List<String> out=new ArrayList<>(section.getKeys(false));out.remove("member");return out;
     }
+    boolean grantRandom(Player player){
+        List<String> ids=rewardIds();if(ids.isEmpty())return false;
+        String chosen=ids.get(new Random().nextInt(ids.size()));
+        try{return give(player.getUniqueId(),chosen);}catch(SQLException ex){plugin.getLogger().warning("Case privilege grant failed: "+ex.getMessage());return false;}
+    }
 }
