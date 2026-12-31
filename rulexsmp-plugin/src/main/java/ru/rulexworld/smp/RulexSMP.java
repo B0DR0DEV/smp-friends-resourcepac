@@ -322,10 +322,17 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         getConfig().addDefault("announcements.enabled",true);
         getConfig().addDefault("announcements.interval-minutes",10);
         getConfig().addDefault("announcements.messages",List.of(
-            "&b&lRULEX SMP &8» &fЕсть идея для сервера? Предложи, что добавить или улучшить! &b/idea",
-            "&b&lRULEX SMP &8» &fХочешь заработать коины бесплатно? Выполняй задания и получай награды! &b/quests",
-            "&b&lRULEX SMP &8» &fУже накопил коины? Загляни в магазин и приобрети полезные предметы. &b/shop",
-            "&b&lRULEX SMP &8» &fПодписывайся на наш TikTok! Новости, ролики и жизнь сервера RulexSMP. &b@b0dr0dev"
+            "&b&lRULEX SMP &8» &fСнеговики разбросаны по миру! Найди их и получи ключи от кейсов. &b/cases",
+            "&b&lRULEX SMP &8» &fКлючи бывают четырёх видов: коины, киты, донат-предметы и привилегии. Удачи!",
+            "&b&lRULEX SMP &8» &fОткрывай кейсы и забирай награды! Проверить свои ключи: &b/cases",
+            "&b&lRULEX SMP &8» &fВыполняй задания, зарабатывай коины и открывай новые возможности. &b/quests",
+            "&b&lRULEX SMP &8» &fНужны ресурсы или экипировка? Загляни в магазин. &b/shop",
+            "&b&lRULEX SMP &8» &fСоздай собственный клан, зови друзей и играйте вместе! &b/clan",
+            "&b&lRULEX SMP &8» &fПродавай ненужные предметы и покупай полезные у игроков. &b/ah",
+            "&b&lRULEX SMP &8» &fПроверить свой баланс можно командой &b/balance",
+            "&b&lRULEX SMP &8» &fЗащити свою базу приватным блоком из раздела «Приваты». &b/shop",
+            "&b&lRULEX SMP &8» &fЕсть идея для сервера? Предложи, что добавить администрации!",
+            "&b&lRULEX SMP &8» &fПодписывайся на TikTok RulexSMP: новости, ролики и жизнь сервера. &b@b0dr0dev"
         ));
         getConfig().addDefault("holiday.clocks",new ArrayList<String>());
         getConfig().options().copyDefaults(true);
