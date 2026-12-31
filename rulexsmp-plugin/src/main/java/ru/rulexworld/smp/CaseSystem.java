@@ -180,16 +180,22 @@ final class CaseSystem implements Listener {
         }
         List<String> rewards = plugin.getConfig().getStringList(type.equals("kits") ? "cases.kits.rewards" : "cases.donate.rewards");
         if (rewards.isEmpty()) return "Призы не настроены — обратись к администрации.";
-        String entry = rewards.get(random.nextInt(rewards.size()));
-        String[] parts = entry.split(":");
-        Material material = parts.length > 0 ? Material.matchMaterial(parts[0].trim()) : null;
-        int amount = 1;
-        if (parts.length > 1) try { amount = Math.max(1, Math.min(64, Integer.parseInt(parts[1].trim()))); } catch (NumberFormatException ignored) {}
-        if (material == null || !material.isItem() || material.isAir()) return "Ошибка в настройке награды.";
-        ItemStack prize = new ItemStack(material, amount);
-        Map<Integer, ItemStack> overflow = player.getInventory().addItem(prize);
-        overflow.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
-        return amount + "x " + material.name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        List<String> selected = new ArrayList<>(rewards);
+        Collections.shuffle(selected, random);
+        int prizeCount = type.equals("kits") ? Math.min(3, selected.size()) : 1;
+        List<String> granted = new ArrayList<>();
+        for (int i = 0; i < prizeCount; i++) {
+            String[] parts = selected.get(i).split(":");
+            Material material = parts.length > 0 ? Material.matchMaterial(parts[0].trim()) : null;
+            int amount = 1;
+            if (parts.length > 1) try { amount = Math.max(1, Math.min(64, Integer.parseInt(parts[1].trim()))); } catch (NumberFormatException ignored) {}
+            if (material == null || !material.isItem() || material.isAir()) continue;
+            ItemStack prize = new ItemStack(material, amount);
+            Map<Integer, ItemStack> overflow = player.getInventory().addItem(prize);
+            overflow.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
+            granted.add(amount + "x " + material.name().toLowerCase(Locale.ROOT).replace('_', ' '));
+        }
+        return granted.isEmpty() ? "Ошибка в настройке награды." : (type.equals("kits") ? "Набор: " : "") + String.join(", ", granted);
     }
 
     boolean handleAdmin(Player admin, String[] args) {
