@@ -45,13 +45,14 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private final Map<UUID,Integer> shopPages = new ConcurrentHashMap<>();
     private final Map<UUID,String> shopCategories = new ConcurrentHashMap<>();
     private final Map<UUID,Integer> questPages = new ConcurrentHashMap<>();
-    private final String[] categories = {"blocks","ores","armor","weapons","tools","food","mob_drops","misc"};
+    private final String[] categories = {"blocks","ores","armor","weapons","tools","food","mob_drops","misc","claims"};
     private BukkitTask sidebarTask;
     private BukkitTask holidayTask;
     private BukkitTask announcementTask;
     private final List<TextDisplay> countdownClocks = new ArrayList<>();
     private WinterSnowmen winterSnowmen;
     CaseSystem caseSystem;
+    ClaimSystem claimSystem;
     private boolean newYearCelebrated = false;
     private boolean spawnInviteSent = false;
 
@@ -62,7 +63,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         prepareQuestHud();
         try { openDatabase(); loadPlayers(); } catch (Exception ex) { getLogger().severe("Database startup failed: "+ex.getMessage()); getServer().getPluginManager().disablePlugin(this); return; }
         getServer().getPluginManager().registerEvents(this,this);
-        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader","cases")) {
+        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader","cases","spawn")) {
             PluginCommand c=getCommand(cmd); if(c!=null)c.setExecutor(this);
         }
         long sidebarTicks=Math.max(20,getConfig().getLong("settings.sidebar-update-ticks",40));
@@ -73,6 +74,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         loadCountdownClocks();
         caseSystem = new CaseSystem(this);
         caseSystem.start();
+        try { claimSystem = new ClaimSystem(this); getServer().getPluginManager().registerEvents(claimSystem, this); }
+        catch (SQLException ex) { getLogger().severe("Claim system startup failed: " + ex.getMessage()); }
         winterSnowmen = new WinterSnowmen(this);
         winterSnowmen.start();
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) new QuestPlaceholders().register();
@@ -86,6 +89,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         if(announcementTask!=null)announcementTask.cancel();
         if(winterSnowmen!=null)winterSnowmen.stop();
         if(caseSystem!=null)caseSystem.stop();
+        if(claimSystem!=null)claimSystem.close();
         if(db!=null)try{db.close();}catch(SQLException ignored){}
     }
 
@@ -488,13 +492,20 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             boolean selected=categories[k].equals(category);
             Material icon=switch(categories[k]){
                 case "blocks"->Material.BRICKS;case "ores"->Material.DIAMOND;case "armor"->Material.DIAMOND_CHESTPLATE;case "weapons"->Material.DIAMOND_SWORD;
-                case "tools"->Material.DIAMOND_PICKAXE;case "food"->Material.GOLDEN_CARROT;case "mob_drops"->Material.ROTTEN_FLESH;default->Material.ENDER_PEARL;
+                case "tools"->Material.DIAMOND_PICKAXE;case "food"->Material.GOLDEN_CARROT;case "mob_drops"->Material.ROTTEN_FLESH;case "claims"->Material.IRON_BLOCK;default->Material.ENDER_PEARL;
             };
             inv.setItem(45+k,item(selected?Material.LIGHT_BLUE_STAINED_GLASS_PANE:icon,(selected?"&b&l◆ ":"&7")+categoryName(categories[k]),"&8Нажми, чтобы открыть"));
         }
         int from=page*28,to=Math.min(entries.size(),from+28),slot=10;
-        for(int k=from;k<to;k++){while(slot%9==0||slot%9==8)slot++;Material m=entries.get(k);long price=shopPrice(m);
-            inv.setItem(slot,item(m,"&f&l"+pretty(m.name().toLowerCase(Locale.ROOT)),"&8━━━━━━━━━━━━","&7Цена: &b&l"+price+" coins","&a▶ Нажми, чтобы купить","&8━━━━━━━━━━━━","&0buy:"+m.name().toLowerCase(Locale.ROOT)));slot++;}
+        for(int k=from;k<to;k++){while(slot%9==0||slot%9==8)slot++;Material m=entries.get(k);
+            if(category.equals("claims") && claimSystem!=null){
+                inv.setItem(slot,item(m,"&f&lПриват: "+pretty(m.name().toLowerCase(Locale.ROOT)),"&8━━━━━━━━━━━━","&7Радиус: &b"+claimSystem.radius(m)+" блоков","&7Цена: &6"+claimSystem.price(m)+" coins","&a▶ Нажми, чтобы купить","&8━━━━━━━━━━━━","&0claim_buy:"+m.name().toLowerCase(Locale.ROOT)));
+            } else {
+                long price=shopPrice(m);
+                inv.setItem(slot,item(m,"&f&l"+pretty(m.name().toLowerCase(Locale.ROOT)),"&8━━━━━━━━━━━━","&7Цена: &b&l"+price+" coins","&a▶ Нажми, чтобы купить","&8━━━━━━━━━━━━","&0buy:"+m.name().toLowerCase(Locale.ROOT)));
+            }
+            slot++;
+        }
         inv.setItem(0,item(Material.ARROW,"&b← Назад","&7Предыдущая страница","&0shop_prev"));
         inv.setItem(8,item(Material.ARROW,"&bВперёд →","&7Следующая страница","&0shop_next"));
         inv.setItem(53,item(Material.BARRIER,"&cЗакрыть магазин"));p.openInventory(inv);
@@ -503,6 +514,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         List<Material> result=new ArrayList<>();
         for(Material m:Material.values()){if(!m.isItem()||m.isAir()||isBlockedShopItem(m))continue;String n=m.name();
             boolean match=switch(category){
+                case "claims"->claimSystem!=null&&claimSystem.materials().contains(m);
                 case "blocks"->m.isBlock()&&!isOre(n)&&!isEquipment(n)&&!isFood(n);
                 case "ores"->isOre(n);
                 case "armor"->n.endsWith("_HELMET")||n.endsWith("_CHESTPLATE")||n.endsWith("_LEGGINGS")||n.endsWith("_BOOTS")||n.equals("ELYTRA")||n.equals("SHIELD");
@@ -519,12 +531,12 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private boolean isFood(String n){return n.equals("APPLE")||n.contains("GOLDEN_APPLE")||n.equals("BREAD")||n.equals("COOKIE")||n.equals("CAKE")||n.equals("PUMPKIN_PIE")||n.endsWith("_MEAT")||n.endsWith("_CHOP")||n.endsWith("_FISH")||n.equals("COD")||n.equals("SALMON")||n.equals("TROPICAL_FISH")||n.equals("PUFFERFISH")||n.equals("CARROT")||n.equals("GOLDEN_CARROT")||n.equals("POTATO")||n.equals("BAKED_POTATO")||n.equals("BEETROOT")||n.equals("BEETROOT_SOUP")||n.equals("MUSHROOM_STEW")||n.equals("RABBIT_STEW")||n.equals("MELON_SLICE")||n.equals("SWEET_BERRIES")||n.equals("GLOW_BERRIES")||n.equals("CHORUS_FRUIT")||n.equals("HONEY_BOTTLE")||n.equals("MILK_BUCKET")||n.equals("ROTTEN_FLESH");}
     private boolean isEquipment(String n){return n.endsWith("_HELMET")||n.endsWith("_CHESTPLATE")||n.endsWith("_LEGGINGS")||n.endsWith("_BOOTS")||n.endsWith("_SWORD")||n.endsWith("_PICKAXE")||n.endsWith("_AXE")||n.endsWith("_SHOVEL")||n.endsWith("_HOE");}
     private long shopPrice(Material m){String n=m.name();long base=80;if(n.contains("NETHERITE")||n.contains("ELYTRA")||n.contains("TOTEM"))base=12000;else if(n.contains("DIAMOND")||n.contains("ANCIENT_DEBRIS")||n.contains("TRIDENT")||n.contains("MACE"))base=2500;else if(n.contains("GOLD")||n.contains("EMERALD")||n.contains("ENDER"))base=900;else if(n.contains("IRON")||n.contains("COPPER")||n.contains("LAPIS"))base=350;else if(n.contains("WOOD")||n.contains("STONE")||n.contains("DIRT")||n.contains("SAND"))base=25;if(n.contains("ENCHANTED")||n.contains("TOTEM")||n.contains("HEART_OF_THE_SEA"))base*=3;return base;}
-    private String categoryName(String s){return switch(s){case "blocks"->"Блоки";case "ores"->"Руды";case "armor"->"Броня";case "weapons"->"Оружие";case "tools"->"Инструменты";case "food"->"Еда";case "mob_drops"->"Дроп";default->"Разное";};}
+    private String categoryName(String s){return switch(s){case "blocks"->"Блоки";case "ores"->"Руды";case "armor"->"Броня";case "weapons"->"Оружие";case "tools"->"Инструменты";case "food"->"Еда";case "mob_drops"->"Дроп";case "claims"->"Приваты";default->"Разное";};}
     private String pretty(String s){String[] a=s.split("_");StringJoiner j=new StringJoiner(" ");for(String x:a)j.add(Character.toUpperCase(x.charAt(0))+x.substring(1));return j.toString();}
     @EventHandler public void onClick(InventoryClickEvent e){
         if(!(e.getWhoClicked() instanceof Player p))return;String title=ChatColor.stripColor(e.getView().getTitle());if(title==null||!title.contains("RULEX SMP"))return;
         e.setCancelled(true);ItemStack it=e.getCurrentItem();if(it==null||!it.hasItemMeta())return;List<String> lore=it.getItemMeta().getLore();
-        if(lore!=null)for(String l:lore){String clean=ChatColor.stripColor(l);if(clean.startsWith("quest:")){claimQuest(p,clean.substring(6));openQuests(p);return;}if(clean.startsWith("upgrade:")){applyUpgrade(p,clean.substring(8));return;}if(clean.startsWith("buy:")){buy(p,clean.substring(4));return;}
+        if(lore!=null)for(String l:lore){String clean=ChatColor.stripColor(l);if(clean.startsWith("quest:")){claimQuest(p,clean.substring(6));openQuests(p);return;}if(clean.startsWith("upgrade:")){applyUpgrade(p,clean.substring(8));return;}if(clean.startsWith("buy:")){buy(p,clean.substring(4));return;}if(clean.startsWith("claim_buy:")){if(claimSystem!=null){Material m=Material.matchMaterial(clean.substring(10).toUpperCase(Locale.ROOT));if(m!=null)claimSystem.buyClaimBlock(p,m);openShop(p,"claims");}return;}
             if(clean.equals("shop_prev")){shopPages.merge(p.getUniqueId(),-1,Integer::sum);openShop(p,shopCategories.getOrDefault(p.getUniqueId(),categories[0]));return;}
             if(clean.equals("quest_prev")){questPages.merge(p.getUniqueId(),-1,Integer::sum);openQuests(p);return;}if(clean.equals("quest_next")){questPages.merge(p.getUniqueId(),1,Integer::sum);openQuests(p);return;}
             if(clean.equals("shop_next")){shopPages.merge(p.getUniqueId(),1,Integer::sum);openShop(p,shopCategories.getOrDefault(p.getUniqueId(),categories[0]));return;}}
@@ -608,6 +620,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
 
     private Set<String> questKeys(){ConfigurationSection qs=getConfig().getConfigurationSection("quests");return qs==null?Collections.emptySet():qs.getKeys(false);}
     @EventHandler public void onBreak(BlockBreakEvent e){
+        if(claimSystem!=null && claimSystem.handleBreak(e))return;
         Material m=e.getBlock().getType();
         for(String q:questKeys()){
             ConfigurationSection section=getConfig().getConfigurationSection("quests."+q);
