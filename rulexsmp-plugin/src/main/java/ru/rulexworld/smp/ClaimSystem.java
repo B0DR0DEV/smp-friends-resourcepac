@@ -46,6 +46,7 @@ final class ClaimSystem implements Listener {
             st.executeUpdate("CREATE INDEX IF NOT EXISTS idx_claims_world ON claims(world)");
         }
         configureDefaults();
+        plugin.getConfig().options().copyDefaults(true);
         plugin.saveConfig();
     }
 
