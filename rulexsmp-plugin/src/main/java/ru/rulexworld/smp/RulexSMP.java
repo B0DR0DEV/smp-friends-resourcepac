@@ -53,6 +53,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private WinterSnowmen winterSnowmen;
     CaseSystem caseSystem;
     ClaimSystem claimSystem;
+    AuctionSystem auctionSystem;
     private boolean newYearCelebrated = false;
     private boolean spawnInviteSent = false;
 
@@ -63,7 +64,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         prepareQuestHud();
         try { openDatabase(); loadPlayers(); } catch (Exception ex) { getLogger().severe("Database startup failed: "+ex.getMessage()); getServer().getPluginManager().disablePlugin(this); return; }
         getServer().getPluginManager().registerEvents(this,this);
-        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader","cases","spawn")) {
+        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader","cases","spawn","ah")) {
             PluginCommand c=getCommand(cmd); if(c!=null)c.setExecutor(this);
         }
         long sidebarTicks=Math.max(20,getConfig().getLong("settings.sidebar-update-ticks",40));
@@ -76,6 +77,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         caseSystem.start();
         try { claimSystem = new ClaimSystem(this); getServer().getPluginManager().registerEvents(claimSystem, this); }
         catch (SQLException ex) { getLogger().severe("Claim system startup failed: " + ex.getMessage()); }
+        try { auctionSystem = new AuctionSystem(this); auctionSystem.register(); }
+        catch (SQLException ex) { getLogger().severe("Auction system startup failed: " + ex.getMessage()); }
         winterSnowmen = new WinterSnowmen(this);
         winterSnowmen.start();
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) new QuestPlaceholders().register();
@@ -256,8 +259,10 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     long balance(UUID id){return balances.getOrDefault(id,(long)getConfig().getInt("settings.starting-coins",0));}
     void setBalance(UUID id,long value){
         long v=Math.max(0,value); balances.put(id,v);
-        Bukkit.getScheduler().runTaskAsynchronously(this,()->{try(PreparedStatement p=db.prepareStatement("INSERT INTO players(uuid,coins) VALUES(?,?) ON CONFLICT(uuid) DO UPDATE SET coins=excluded.coins")){p.setString(1,id.toString());p.setLong(2,v);p.executeUpdate();}catch(SQLException e){getLogger().warning("Could not save balance: "+e.getMessage());}});
+        Bukkit.getScheduler().runTaskAsynchronously(this,()->{synchronized(db){try(PreparedStatement p=db.prepareStatement("INSERT INTO players(uuid,coins) VALUES(?,?) ON CONFLICT(uuid) DO UPDATE SET coins=excluded.coins")){p.setString(1,id.toString());p.setLong(2,v);p.executeUpdate();}catch(SQLException e){getLogger().warning("Could not save balance: "+e.getMessage());}}});
     }
+    Connection database(){return db;}
+    void cacheBalance(UUID id,long value){balances.put(id,Math.max(0,value));}
     private void addProgress(UUID id,String key,int amount){
         ConfigurationSection q=getConfig().getConfigurationSection("quests."+key); if(q==null||!key.equals(activeQuest(id)))return;
         Map<String,Integer> map=progress.computeIfAbsent(id,k->new ConcurrentHashMap<>());
