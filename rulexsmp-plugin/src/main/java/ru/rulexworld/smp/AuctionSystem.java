@@ -201,11 +201,16 @@ final class AuctionSystem implements Listener {
                     long sellerBalance = plugin.balance(seller) + price;
                     writeBalance(db, buyer.getUniqueId(), buyerBalance);
                     writeBalance(db, seller, sellerBalance);
+                    try (PreparedStatement mail = db.prepareStatement("INSERT INTO auction_mail(owner,item,created_at) VALUES(?,?,?)")) {
+                        mail.setString(1, buyer.getUniqueId().toString());
+                        mail.setBytes(2, item.serializeAsBytes());
+                        mail.setLong(3, System.currentTimeMillis());
+                        mail.executeUpdate();
+                    }
                     db.commit();
                     plugin.cacheBalance(buyer.getUniqueId(), buyerBalance);
                     plugin.cacheBalance(seller, sellerBalance);
-                    Map<Integer, ItemStack> overflow = buyer.getInventory().addItem(item);
-                    overflow.values().forEach(left -> buyer.getWorld().dropItemNaturally(buyer.getLocation(), left));
+                    deliverMail(buyer);
                     buyer.sendMessage(plugin.col("&aПокупка успешна! &f" + item.getType().name() + " &7за &6" + price + " coins."));
                     Player onlineSeller = Bukkit.getPlayer(seller);
                     if (onlineSeller != null) onlineSeller.sendMessage(plugin.col("&aТвой лот куплен игроком &f" + buyer.getName() + "&a. Получено &6" + price + " coins&a."));
