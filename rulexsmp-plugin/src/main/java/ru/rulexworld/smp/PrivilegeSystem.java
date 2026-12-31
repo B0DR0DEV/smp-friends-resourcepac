@@ -37,7 +37,7 @@ final class PrivilegeSystem {
         for(Player player:Bukkit.getOnlinePlayers()){
             String id=id(player.getUniqueId());String teamName=("rx_"+id).substring(0,Math.min(16,("rx_"+id).length()));
             Team team=board.getTeam(teamName);if(team==null)team=board.registerNewTeam(teamName);
-            team.prefix(prefix(player.getUniqueId()));team.addEntry(player.getName());
+            team.prefix(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize(prefix(player.getUniqueId())));team.addEntry(player.getName());
         }
     }
     List<String> rewardIds(){
