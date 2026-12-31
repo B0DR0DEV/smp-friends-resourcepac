@@ -315,8 +315,22 @@ upgrader:
     efficiency:
       price: 250
 
-\nholiday:
+
+holiday:
   world: world
   x: 0
   y: 80
   z: 0
+holiday:
+  world: world
+  x: 0
+  y: 80
+  z: 0
+
+snowmen:
+  enabled: true
+  world: world
+  count: 14
+  radius: 300
+  detection-radius: 14.0
+  cooldown-seconds: 6
