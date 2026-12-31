@@ -80,13 +80,13 @@ public final class WinterSnowmen implements Listener {
         Random random = new Random();
         int created = 0;
         int attempts = 0;
-        int maxAttempts = Math.max(100, (wanted - (int) existing) * 80);
+        int maxAttempts = Math.max(60, (wanted - (int) existing) * 12);
 
         while (existing + created < wanted && attempts++ < maxAttempts) {
             int x = center.getBlockX() + random.nextInt(radius * 2 + 1) - radius;
             int z = center.getBlockZ() + random.nextInt(radius * 2 + 1) - radius;
-            if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
-
+            // Load only candidate chunks; the attempt limit keeps startup work bounded.
+            world.getChunkAt(x >> 4, z >> 4);
             Block ground = world.getHighestBlockAt(x, z);
             if (!ground.getType().isSolid() || ground.isLiquid()) continue;
             if (!ground.getRelative(0, 1, 0).isEmpty()
