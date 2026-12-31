@@ -426,14 +426,14 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         display.setSeeThrough(true);
         display.setShadowed(true);
         display.setAlignment(TextDisplay.TextAlignment.CENTER);
-        display.setText(col("&b&lRULEXSMP\n&fДо Нового года: &e"+holidayTimeText()));
+        display.setText(col(holidayDisplayText()));
         countdownClocks.add(display);
     }
 
     private String holidayDisplayText() {
         return newYearCelebrated
-                ? "&6&lС НОВЫМ 2027 ГОДОМ!\\n&fСнеговики дарят подарки ещё &e1 месяц!"
-                : "&b&lRULEXSMP\\n&fДо Нового года: &e" + holidayTimeText();
+                ? "&6&lС НОВЫМ 2027 ГОДОМ!\n&fСнеговики дарят подарки ещё &e1 месяц!"
+                : "&b&lRULEXSMP\n&fДо Нового года: &e" + holidayTimeText();
     }
 
     private void startWinterFireworks() {
