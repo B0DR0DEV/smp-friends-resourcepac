@@ -26,6 +26,9 @@ commands:
     description: Open the RulexSMP cases
   spawn:
     description: Teleport to world spawn
+  ah:
+    aliases: [auc, auction]
+    description: Open the player auction or list an item
 permissions:
   rulexsmp.admin:
     default: op
