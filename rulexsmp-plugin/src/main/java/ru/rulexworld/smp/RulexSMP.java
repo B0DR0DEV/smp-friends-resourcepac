@@ -432,7 +432,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
 
     private String holidayDisplayText() {
         return newYearCelebrated
-                ? "&6&lС НОВЫМ 2027 ГОДОМ!\n&fСнеговики дарят подарки ещё &e1 месяц!"
+                ? "&6&lС НАСТУПИВШИМ НОВЫМ 2027 ГОДОМ!\n&fСнеговики дарят подарки ещё &e1 месяц!"
                 : "&b&lRULEXSMP\n&fДо Нового года: &e" + holidayTimeText();
     }
 
