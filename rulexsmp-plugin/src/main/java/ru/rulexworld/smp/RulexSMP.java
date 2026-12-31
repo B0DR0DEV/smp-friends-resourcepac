@@ -49,6 +49,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private BukkitTask sidebarTask;
     private BukkitTask holidayTask;
     private BukkitTask announcementTask;
+    private BukkitTask winterFireworkTask;
     private final List<TextDisplay> countdownClocks = new ArrayList<>();
     private WinterSnowmen winterSnowmen;
     CaseSystem caseSystem;
@@ -77,6 +78,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         sidebarTask=Bukkit.getScheduler().runTaskTimer(this,()->Bukkit.getOnlinePlayers().forEach(this::updateSidebar),updateTicks,updateTicks);
         startHolidayCountdown();
         startAnnouncements();
+        startWinterFireworks();
         loadCountdownClocks();
         caseSystem = new CaseSystem(this);
         caseSystem.start();
@@ -99,6 +101,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         if(sidebarTask!=null)sidebarTask.cancel();
         if(holidayTask!=null)holidayTask.cancel();
         if(announcementTask!=null)announcementTask.cancel();
+        if(winterFireworkTask!=null)winterFireworkTask.cancel();
         if(winterSnowmen!=null)winterSnowmen.stop();
         if(caseSystem!=null)caseSystem.stop();
         if(claimSystem!=null)claimSystem.close();
@@ -357,9 +360,11 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private void updateSidebar(Player p){
         Scoreboard board=Bukkit.getScoreboardManager().getNewScoreboard();
         Objective obj=board.registerNewObjective("rulex","dummy",col("&b&lRULEX &f&lSMP"));obj.setDisplaySlot(DisplaySlot.SIDEBAR);
-        String timer = holidayTimeText();
+        String timer = newYearCelebrated ? "&aСнеговики ещё месяц!" : holidayTimeText();
         String rank=privilegeSystem==null?"&7Игрок":privilegeSystem.sidebar(p.getUniqueId());
-        String[] lines={col("&8&m----------------"),col("&fИгрок: &b"+p.getName()),col("&fРанг: "+rank),col("&fБаланс: &a"+balance(p.getUniqueId())+" coins"),col("&7 "),col("&b✦ НОВЫЙ ГОД ✦"),col("&fДо праздника:"),col("&e"+timer),col("&7 "),col("&brulexsmp.myserver.best"),col("&8&m----------------")};
+        String holidayTitle = newYearCelebrated ? "&6✦ С НОВЫМ ГОДОМ! ✦" : "&b✦ НОВЫЙ ГОД ✦";
+        String holidayLabel = newYearCelebrated ? "&fЗабирай подарки:" : "&fДо праздника:";
+        String[] lines={col("&8&m----------------"),col("&fИгрок: &b"+p.getName()),col("&fРанг: "+rank),col("&fБаланс: &a"+balance(p.getUniqueId())+" coins"),col("&7 "),col(holidayTitle),col(holidayLabel),col("&e"+timer),col("&7 "),col("&brulexsmp.myserver.best"),col("&8&m----------------")};
         int score=lines.length;for(String line:lines){String unique=line;while(board.getEntries().contains(unique))unique+="§r";obj.getScore(unique).setScore(score--);}
         if(privilegeSystem!=null)privilegeSystem.applyNameTags(board);
         p.setScoreboard(board);
@@ -418,6 +423,45 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         display.setAlignment(TextDisplay.TextAlignment.CENTER);
         display.setText(col("&b&lRULEXSMP\n&fДо Нового года: &e"+holidayTimeText()));
         countdownClocks.add(display);
+    }
+
+    private String holidayDisplayText() {
+        return newYearCelebrated
+                ? "&6&lС НОВЫМ 2027 ГОДОМ!\\n&fСнеговики дарят подарки ещё &e1 месяц!"
+                : "&b&lRULEXSMP\\n&fДо Нового года: &e" + holidayTimeText();
+    }
+
+    private void startWinterFireworks() {
+        if (!getConfig().getBoolean("holiday.fireworks.enabled", true)) return;
+        long interval = Math.max(60, getConfig().getLong("holiday.fireworks.interval-seconds", 240)) * 20L;
+        winterFireworkTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            World world = Bukkit.getWorld(getConfig().getString("holiday.world", "world"));
+            if (world == null) return;
+            Location tree = world.getSpawnLocation();
+            if (getConfig().getBoolean("holiday.use-custom-location", false)) {
+                tree = new Location(world, getConfig().getDouble("holiday.x", 0),
+                        getConfig().getDouble("holiday.y", 80), getConfig().getDouble("holiday.z", 0));
+            }
+            launchWinterFirework(world, tree.clone().add(3, 0, 2));
+            launchWinterFirework(world, tree.clone().add(-3, 0, -2));
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                if (player.getWorld().equals(world)) {
+                    launchWinterFirework(world, player.getLocation().clone().add(2, 0, 2));
+                }
+            }
+        }, interval, interval);
+    }
+
+    private void launchWinterFirework(World world, Location location) {
+        Firework firework = (Firework) world.spawnEntity(location, EntityType.FIREWORK_ROCKET);
+        FireworkMeta meta = firework.getFireworkMeta();
+        meta.addEffect(FireworkEffect.builder()
+                .withColor(org.bukkit.Color.AQUA, org.bukkit.Color.FUCHSIA, org.bukkit.Color.WHITE)
+                .withFade(org.bukkit.Color.YELLOW)
+                .with(FireworkEffect.Type.BALL)
+                .trail(true).flicker(true).build());
+        meta.setPower(1);
+        firework.setFireworkMeta(meta);
     }
 
     private void startHolidayCountdown(){
