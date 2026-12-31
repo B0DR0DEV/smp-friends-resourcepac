@@ -42,6 +42,7 @@ final class ClaimSystem implements Listener {
             st.executeUpdate("CREATE INDEX IF NOT EXISTS idx_claims_world ON claims(world)");
         }
         configureDefaults();
+        plugin.saveConfig();
     }
 
     private void configureDefaults() {
@@ -139,20 +140,18 @@ final class ClaimSystem implements Listener {
             player.sendMessage(plugin.col("&cЗдесь нельзя поставить приват: зона пересекается с другим."));
             return;
         }
-        Bukkit.getScheduler().runTask(plugin, () -> {
-            try (PreparedStatement ps = db.prepareStatement("INSERT INTO claims(owner,world,x,y,z,radius,material) VALUES(?,?,?,?,?,?,?)")) {
-                ps.setString(1, player.getUniqueId().toString());
-                ps.setString(2, block.getWorld().getName());
-                ps.setInt(3, block.getX()); ps.setInt(4, block.getY()); ps.setInt(5, block.getZ());
-                ps.setInt(6, radius); ps.setString(7, material.name()); ps.executeUpdate();
-                player.sendMessage(plugin.col("&aПриват создан! &fРадиус: &b" + radius + " блоков."));
-            } catch (SQLException ex) {
-                block.setType(Material.AIR);
-                player.getInventory().addItem(createClaimItem(material));
-                plugin.getLogger().severe("Could not save claim: " + ex.getMessage());
-                player.sendMessage(plugin.col("&cНе удалось сохранить приват. Предмет возвращён."));
-            }
-        });
+        try (PreparedStatement ps = db.prepareStatement("INSERT INTO claims(owner,world,x,y,z,radius,material) VALUES(?,?,?,?,?,?,?)")) {
+            ps.setString(1, player.getUniqueId().toString());
+            ps.setString(2, block.getWorld().getName());
+            ps.setInt(3, block.getX()); ps.setInt(4, block.getY()); ps.setInt(5, block.getZ());
+            ps.setInt(6, radius); ps.setString(7, material.name()); ps.executeUpdate();
+            player.sendMessage(plugin.col("&aПриват создан! &fРадиус: &b" + radius + " блоков."));
+        } catch (SQLException ex) {
+            block.setType(Material.AIR);
+            player.getInventory().addItem(createClaimItem(material));
+            plugin.getLogger().severe("Could not save claim: " + ex.getMessage());
+            player.sendMessage(plugin.col("&cНе удалось сохранить приват. Предмет возвращён."));
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
