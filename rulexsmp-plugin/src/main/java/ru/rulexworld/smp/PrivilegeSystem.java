@@ -33,10 +33,12 @@ final class PrivilegeSystem {
         synchronized(db){try(PreparedStatement ps=db.prepareStatement("INSERT INTO player_privileges(uuid,privilege_id,granted_at) VALUES(?,?,?) ON CONFLICT(uuid) DO UPDATE SET privilege_id=excluded.privilege_id,granted_at=excluded.granted_at")){ps.setString(1,uuid.toString());ps.setString(2,id);ps.setLong(3,System.currentTimeMillis());ps.executeUpdate();}}
         Player p=Bukkit.getPlayer(uuid);if(p!=null)plugin.updatePlayerPresentation(p);return true;
     }
-    void applyNameTag(Player p,Scoreboard board){
-        String id=id(p.getUniqueId());String teamName=("rx_"+id).substring(0,Math.min(16,("rx_"+id).length()));
-        Team team=board.getTeam(teamName);if(team==null)team=board.registerNewTeam(teamName);
-        team.prefix(prefix(p.getUniqueId()));team.addEntry(p.getName());
+    void applyNameTags(Scoreboard board){
+        for(Player player:Bukkit.getOnlinePlayers()){
+            String id=id(player.getUniqueId());String teamName=("rx_"+id).substring(0,Math.min(16,("rx_"+id).length()));
+            Team team=board.getTeam(teamName);if(team==null)team=board.registerNewTeam(teamName);
+            team.prefix(prefix(player.getUniqueId()));team.addEntry(player.getName());
+        }
     }
     List<String> rewardIds(){
         var section=plugin.getConfig().getConfigurationSection("privileges.definitions");if(section==null)return List.of();
