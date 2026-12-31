@@ -1,5 +1,5 @@
 name: RulexSMP
-version: 1.2.0
+version: 1.3.0
 main: ru.rulexworld.smp.RulexSMP
 api-version: '1.21'
 author: B0DR0DEV
@@ -21,6 +21,9 @@ commands:
   upgrader:
     aliases: [upgrade]
     description: Open the guaranteed item upgrader
+  cases:
+    aliases: [case, crates]
+    description: Open the RulexSMP cases
 permissions:
   rulexsmp.admin:
     default: op
