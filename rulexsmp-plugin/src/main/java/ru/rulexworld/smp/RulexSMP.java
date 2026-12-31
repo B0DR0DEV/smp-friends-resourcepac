@@ -45,7 +45,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private final Map<UUID,String> shopCategories = new ConcurrentHashMap<>();
     private final Map<UUID,Integer> questPages = new ConcurrentHashMap<>();
     private final String[] categories = {"blocks","ores","armor","weapons","tools","food","mob_drops","misc"};
-    private BukkitTask sidebarTask;\n    private BukkitTask holidayTask;\n    private boolean newYearCelebrated = false;\n    private boolean spawnInviteSent = false;
+    private BukkitTask sidebarTask;
+    private BukkitTask holidayTask;\n    private boolean newYearCelebrated = false;\n    private boolean spawnInviteSent = false;
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -58,13 +59,15 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         long sidebarTicks=Math.max(20,getConfig().getLong("settings.sidebar-update-ticks",40));
         long updateTicks=Math.max(20,getConfig().getLong("settings.sidebar-update-ticks",40));
         sidebarTask=Bukkit.getScheduler().runTaskTimer(this,()->Bukkit.getOnlinePlayers().forEach(this::updateSidebar),updateTicks,updateTicks);
+        startHolidayCountdown();
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) new QuestPlaceholders().register();
         Bukkit.getOnlinePlayers().forEach(this::updateSidebar);
         getLogger().info("RulexSMP enabled.");
     }
 
     @Override public void onDisable() {
-        if(sidebarTask!=null)sidebarTask.cancel();\n        if(holidayTask!=null)holidayTask.cancel();
+        if(sidebarTask!=null)sidebarTask.cancel();
+        if(holidayTask!=null)holidayTask.cancel();
         if(db!=null)try{db.close();}catch(SQLException ignored){}
     }
 
