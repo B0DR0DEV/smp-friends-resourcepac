@@ -16,6 +16,15 @@ final class PrivilegeSystem {
         plugin.getConfig().addDefault("privileges.definitions.member.name","Игрок");
         plugin.getConfig().addDefault("privileges.definitions.member.prefix","&7");
         plugin.getConfig().addDefault("privileges.definitions.member.sidebar","&7Игрок");
+        plugin.getConfig().addDefault("privileges.definitions.vip.name","VIP");
+        plugin.getConfig().addDefault("privileges.definitions.vip.prefix","&a[VIP] ");
+        plugin.getConfig().addDefault("privileges.definitions.vip.sidebar","&aVIP");
+        plugin.getConfig().addDefault("privileges.definitions.premium.name","Premium");
+        plugin.getConfig().addDefault("privileges.definitions.premium.prefix","&b[PREMIUM] ");
+        plugin.getConfig().addDefault("privileges.definitions.premium.sidebar","&bPremium");
+        plugin.getConfig().addDefault("privileges.definitions.legend.name","Legend");
+        plugin.getConfig().addDefault("privileges.definitions.legend.prefix","&6[LEGEND] ");
+        plugin.getConfig().addDefault("privileges.definitions.legend.sidebar","&6Legend");
         plugin.getConfig().addDefault("privileges.default","member");
         plugin.getConfig().options().copyDefaults(true);plugin.saveConfig();
     }
