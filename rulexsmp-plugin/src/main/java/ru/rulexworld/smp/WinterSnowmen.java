@@ -185,9 +185,15 @@ public final class WinterSnowmen implements Listener {
             return;
         }
 
+        event.setCancelled(true);
+        gift.remove();
         player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.9f, 1.4f);
         player.spawnParticle(Particle.SNOWFLAKE,
                 player.getLocation().add(0, 1, 0), 18, 0.45, 0.5, 0.45, 0.02);
-        player.sendMessage("§b❄ §fСнеговик подарил тебе зимний подарок!");
+        if (plugin instanceof RulexSMP rulex && rulex.caseSystem != null) {
+            rulex.caseSystem.giveRandomKey(player);
+        } else {
+            player.sendMessage("§b❄ §fСнеговик подарил тебе зимний подарок!");
+        }
     }
 }
