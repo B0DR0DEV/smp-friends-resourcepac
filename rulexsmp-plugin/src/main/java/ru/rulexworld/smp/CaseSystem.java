@@ -1,0 +1,256 @@
+package ru.rulexworld.smp;
+
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.ChatColor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.File;
+import java.sql.*;
+import java.util.*;
+
+final class CaseSystem implements Listener {
+    private static final List<String> TYPES = List.of("coins", "kits", "donate", "privileges");
+    private final RulexSMP plugin;
+    private Connection db;
+
+    CaseSystem(RulexSMP plugin) { this.plugin = plugin; }
+
+    void start() {
+        plugin.getConfig().addDefault("cases.coins.min", 100);
+        plugin.getConfig().addDefault("cases.coins.max", 1200);
+        plugin.getConfig().addDefault("cases.kits.rewards", List.of("IRON_INGOT:16", "GOLDEN_CARROT:12", "DIAMOND:2", "IRON_PICKAXE:1", "GOLDEN_APPLE:2"));
+        plugin.getConfig().addDefault("cases.donate.rewards", List.of("NAME_TAG:2", "ENDER_CHEST:1", "SHULKER_BOX:1", "FIREWORK_ROCKET:16"));
+        plugin.getConfig().addDefault("cases.privileges.commands", List.of("lp user %player% parent addtemp vip 7d", "lp user %player% parent addtemp premium 3d"));
+        plugin.getConfig().options().copyDefaults(true);
+        plugin.saveConfig();
+        try {
+            File file = new File(plugin.getDataFolder(), "cases.db");
+            db = DriverManager.getConnection("jdbc:sqlite:" + file.getAbsolutePath());
+            try (Statement st = db.createStatement()) {
+                st.executeUpdate("CREATE TABLE IF NOT EXISTS case_keys(uuid TEXT NOT NULL, type TEXT NOT NULL, amount INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(uuid,type))");
+            }
+        } catch (SQLException ex) {
+            plugin.getLogger().severe("Could not open case database: " + ex.getMessage());
+            return;
+        }
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+    }
+
+    void stop() {
+        if (db != null) try { db.close(); } catch (SQLException ignored) {}
+    }
+
+    private String normalize(String type) {
+        String t = type.toLowerCase(Locale.ROOT);
+        return switch (t) {
+            case "coin", "money", "коины", "монеты" -> "coins";
+            case "kit", "наборы", "киты" -> "kits";
+            case "donate", "donation", "донат", "донатпредметы" -> "donate";
+            case "privilege", "priv", "привилегия", "привилегии" -> "privileges";
+            default -> t;
+        };
+    }
+
+    private int count(UUID uuid, String type) {
+        if (db == null) return 0;
+        try (PreparedStatement ps = db.prepareStatement("SELECT amount FROM case_keys WHERE uuid=? AND type=?")) {
+            ps.setString(1, uuid.toString()); ps.setString(2, type);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next() ? rs.getInt(1) : 0; }
+        } catch (SQLException ex) { plugin.getLogger().warning("Case key read failed: " + ex.getMessage()); return 0; }
+    }
+
+    private void addKeys(UUID uuid, String type, int amount) throws SQLException {
+        try (PreparedStatement ps = db.prepareStatement("INSERT INTO case_keys(uuid,type,amount) VALUES(?,?,?) ON CONFLICT(uuid,type) DO UPDATE SET amount=amount+excluded.amount")) {
+            ps.setString(1, uuid.toString()); ps.setString(2, type); ps.setInt(3, amount); ps.executeUpdate();
+        }
+    }
+
+    private boolean takeKey(UUID uuid, String type) {
+        if (db == null) return false;
+        try {
+            db.setAutoCommit(false);
+            try (PreparedStatement ps = db.prepareStatement("UPDATE case_keys SET amount=amount-1 WHERE uuid=? AND type=? AND amount>0")) {
+                ps.setString(1, uuid.toString()); ps.setString(2, type);
+                if (ps.executeUpdate() != 1) { db.rollback(); return false; }
+            }
+            try (PreparedStatement ps = db.prepareStatement("DELETE FROM case_keys WHERE uuid=? AND type=? AND amount<=0")) {
+                ps.setString(1, uuid.toString()); ps.setString(2, type); ps.executeUpdate();
+            }
+            db.commit();
+            return true;
+        } catch (SQLException ex) {
+            try { db.rollback(); } catch (SQLException ignored) {}
+            plugin.getLogger().warning("Case key consume failed: " + ex.getMessage());
+            return false;
+        } finally {
+            try { db.setAutoCommit(true); } catch (SQLException ignored) {}
+        }
+    }
+
+    void giveRandomKey(Player player) {
+        String type = TYPES.get(new Random().nextInt(TYPES.size()));
+        try {
+            addKeys(player.getUniqueId(), type, 1);
+            player.sendMessage(plugin.col("&b❄ Снеговик подарил тебе ключ от кейса: &f" + name(type) + "&b! Напиши &f/cases"));
+            player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.5f);
+        } catch (SQLException ex) {
+            plugin.getLogger().warning("Snowman case key grant failed: " + ex.getMessage());
+            player.sendMessage(plugin.col("&cПодарок не удалось сохранить. Сообщи администрации."));
+        }
+    }
+
+    void openCases(Player player) {
+        Inventory inv = Bukkit.createInventory(null, 27, plugin.col("&0✦ RULEX SMP &8/ &bКЕЙСЫ"));
+        for (int i = 0; i < 27; i++) inv.setItem(i, item(Material.BLACK_STAINED_GLASS_PANE, " "));
+        Material[] icons = {Material.GOLD_INGOT, Material.CHEST, Material.NETHER_STAR, Material.EMERALD};
+        int[] slots = {10, 12, 14, 16};
+        for (int i = 0; i < TYPES.size(); i++) {
+            String type = TYPES.get(i);
+            inv.setItem(slots[i], item(icons[i], "&b&l" + name(type),
+                    "&7Ключей: &f" + count(player.getUniqueId(), type),
+                    "&aНажми, чтобы открыть",
+                    "&0open_case:" + type));
+        }
+        inv.setItem(22, item(Material.BARRIER, "&cЗакрыть"));
+        player.openInventory(inv);
+    }
+
+    @EventHandler
+    public void onClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        String title = ChatColor.stripColor(event.getView().getTitle());
+        if (title == null || !title.contains("RULEX SMP") || !title.contains("КЕЙСЫ")) return;
+        event.setCancelled(true);
+        ItemStack clicked = event.getCurrentItem();
+        if (clicked == null || !clicked.hasItemMeta() || clicked.getItemMeta().getLore() == null) return;
+        for (String line : clicked.getItemMeta().getLore()) {
+            String plain = ChatColor.stripColor(line);
+            if (plain.startsWith("open_case:")) {
+                openCase(player, normalize(plain.substring("open_case:".length())));
+                return;
+            }
+        }
+        if (event.getRawSlot() == 22) player.closeInventory();
+    }
+
+    private void openCase(Player player, String type) {
+        if (!TYPES.contains(type)) return;
+        if (!takeKey(player.getUniqueId(), type)) {
+            player.sendMessage(plugin.col("&cУ тебя нет ключа от этого кейса."));
+            openCases(player);
+            return;
+        }
+        player.closeInventory();
+        player.playSound(player.getLocation(), Sound.BLOCK_CHEST_OPEN, 1f, 1.1f);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            String reward = reward(player, type);
+            player.sendMessage(plugin.col("&b&lRULEX CASES &8» &fКейс открыт: &b" + name(type)));
+            player.sendMessage(plugin.col("&aНаграда: &f" + reward));
+            player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1.2f);
+            player.spawnParticle(org.bukkit.Particle.TOTEM_OF_UNDYING, player.getLocation().add(0, 1, 0), 24, .4, .5, .4, .05);
+        }, 12L);
+    }
+
+    private String reward(Player player, String type) {
+        Random random = new Random();
+        if (type.equals("coins")) {
+            int min = Math.max(1, plugin.getConfig().getInt("cases.coins.min", 100));
+            int max = Math.max(min, plugin.getConfig().getInt("cases.coins.max", 1200));
+            long amount = min + random.nextInt(max - min + 1);
+            plugin.setBalance(player.getUniqueId(), plugin.balance(player.getUniqueId()) + amount);
+            return amount + " coins";
+        }
+        if (type.equals("privileges")) {
+            List<String> commands = plugin.getConfig().getStringList("cases.privileges.commands");
+            if (commands.isEmpty()) return "Призы не настроены — обратись к администрации.";
+            String command = commands.get(random.nextInt(commands.size())).replace("%player%", player.getName());
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+            return "Привилегия выдана (см. сообщение от сервера)";
+        }
+        List<String> rewards = plugin.getConfig().getStringList(type.equals("kits") ? "cases.kits.rewards" : "cases.donate.rewards");
+        if (rewards.isEmpty()) return "Призы не настроены — обратись к администрации.";
+        String entry = rewards.get(random.nextInt(rewards.size()));
+        String[] parts = entry.split(":");
+        Material material = parts.length > 0 ? Material.matchMaterial(parts[0].trim()) : null;
+        int amount = 1;
+        if (parts.length > 1) try { amount = Math.max(1, Math.min(64, Integer.parseInt(parts[1].trim()))); } catch (NumberFormatException ignored) {}
+        if (material == null || !material.isItem() || material.isAir()) return "Ошибка в настройке награды.";
+        ItemStack prize = new ItemStack(material, amount);
+        Map<Integer, ItemStack> overflow = player.getInventory().addItem(prize);
+        overflow.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
+        return amount + "x " + material.name().toLowerCase(Locale.ROOT).replace('_', ' ');
+    }
+
+    boolean handleAdmin(Player admin, String[] args) {
+        if (args.length == 0 || !args[0].equalsIgnoreCase("case")) return false;
+        if (args.length < 5 || !args[1].equalsIgnoreCase("give")) {
+            admin.sendMessage(plugin.col("&eИспользование: /rulesmp case give <ник|me> <coins|kits|donate|privileges> <количество>"));
+            return true;
+        }
+        String targetName = args[2];
+        Player online = targetName.equalsIgnoreCase("me") ? admin : Bukkit.getPlayerExact(targetName);
+        UUID targetId;
+        String displayName;
+        if (online != null) { targetId = online.getUniqueId(); displayName = online.getName(); }
+        else {
+            var offline = Bukkit.getOfflinePlayer(targetName);
+            if (!offline.hasPlayedBefore()) {
+                admin.sendMessage(plugin.col("&cИгрок не найден. Для первой выдачи он должен хотя бы раз зайти на сервер."));
+                return true;
+            }
+            targetId = offline.getUniqueId(); displayName = offline.getName() == null ? targetName : offline.getName();
+        }
+        String type = normalize(args[3]);
+        if (!TYPES.contains(type)) {
+            admin.sendMessage(plugin.col("&cТип: coins, kits, donate или privileges."));
+            return true;
+        }
+        try {
+            int amount = Integer.parseInt(args[4]);
+            if (amount < 1 || amount > 100000) throw new NumberFormatException();
+            addKeys(targetId, type, amount);
+            admin.sendMessage(plugin.col("&aВыдано &f" + amount + " &aключ(ей) &f" + name(type) + " &aигроку &f" + displayName + "&a."));
+            if (online != null) online.sendMessage(plugin.col("&bТебе выдали &f" + amount + " &bключ(ей) кейса «" + name(type) + "». &f/cases"));
+        } catch (NumberFormatException ex) {
+            admin.sendMessage(plugin.col("&cКоличество должно быть от 1 до 100000."));
+        } catch (SQLException ex) {
+            admin.sendMessage(plugin.col("&cНе удалось сохранить ключи."));
+            plugin.getLogger().warning("Admin case grant failed: " + ex.getMessage());
+        }
+        return true;
+    }
+
+    private String name(String type) {
+        return switch (type) {
+            case "coins" -> "Кейс с коинами";
+            case "kits" -> "Кейс с китами";
+            case "donate" -> "Кейс с донат-предметами";
+            case "privileges" -> "Кейс с привилегиями";
+            default -> type;
+        };
+    }
+
+    private ItemStack item(Material material, String display, String... lore) {
+        ItemStack stack = new ItemStack(material);
+        ItemMeta meta = stack.getItemMeta();
+        meta.setDisplayName(plugin.col(display));
+        if (lore.length > 0) {
+            List<String> lines = new ArrayList<>();
+            for (String line : lore) lines.add(plugin.col(line));
+            meta.setLore(lines);
+        }
+        stack.setItemMeta(meta);
+        return stack;
+    }
+}
