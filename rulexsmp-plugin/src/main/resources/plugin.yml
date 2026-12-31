@@ -26,6 +26,16 @@ commands:
     description: Open the RulexSMP cases
   spawn:
     description: Teleport to world spawn
+  rtp:
+    description: Teleport to a random safe location
+  sethome:
+    description: Save a home location
+  home:
+    description: Teleport to a saved home
+  delhome:
+    description: Delete a saved home
+  homes:
+    description: List your saved homes
   ah:
     aliases: [auc, auction]
     description: Open the player auction or list an item
