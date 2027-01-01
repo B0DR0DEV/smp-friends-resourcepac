@@ -26,6 +26,7 @@ import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.scoreboard.*;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
 import java.io.File;
 import java.awt.Color;
 import java.awt.GradientPaint;
@@ -761,7 +762,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private boolean isOre(String n){return n.contains("ORE")||n.startsWith("RAW_")||n.endsWith("_INGOT")||n.endsWith("_NUGGET")||n.equals("DIAMOND")||n.equals("EMERALD")||n.equals("LAPIS_LAZULI")||n.equals("QUARTZ")||n.equals("AMETHYST_SHARD");}
     private boolean isFood(String n){return n.equals("APPLE")||n.contains("GOLDEN_APPLE")||n.equals("BREAD")||n.equals("COOKIE")||n.equals("CAKE")||n.equals("PUMPKIN_PIE")||n.endsWith("_MEAT")||n.endsWith("_CHOP")||n.endsWith("_FISH")||n.equals("COD")||n.equals("SALMON")||n.equals("TROPICAL_FISH")||n.equals("PUFFERFISH")||n.equals("CARROT")||n.equals("GOLDEN_CARROT")||n.equals("POTATO")||n.equals("BAKED_POTATO")||n.equals("BEETROOT")||n.equals("BEETROOT_SOUP")||n.equals("MUSHROOM_STEW")||n.equals("RABBIT_STEW")||n.equals("MELON_SLICE")||n.equals("SWEET_BERRIES")||n.equals("GLOW_BERRIES")||n.equals("CHORUS_FRUIT")||n.equals("HONEY_BOTTLE")||n.equals("MILK_BUCKET")||n.equals("ROTTEN_FLESH");}
     private boolean isEquipment(String n){return n.endsWith("_HELMET")||n.endsWith("_CHESTPLATE")||n.endsWith("_LEGGINGS")||n.endsWith("_BOOTS")||n.endsWith("_SWORD")||n.endsWith("_PICKAXE")||n.endsWith("_AXE")||n.endsWith("_SHOVEL")||n.endsWith("_HOE");}
-    private long shopPrice(Material m){String n=m.name();long base=80;if(n.contains("NETHERITE")||n.contains("ELYTRA")||n.contains("TOTEM"))base=12000;else if(n.contains("DIAMOND")||n.contains("ANCIENT_DEBRIS")||n.contains("TRIDENT")||n.contains("MACE"))base=2500;else if(n.contains("GOLD")||n.contains("EMERALD")||n.contains("ENDER"))base=900;else if(n.contains("IRON")||n.contains("COPPER")||n.contains("LAPIS"))base=350;else if(n.contains("WOOD")||n.contains("STONE")||n.contains("DIRT")||n.contains("SAND"))base=25;if(n.contains("ENCHANTED")||n.contains("TOTEM")||n.contains("HEART_OF_THE_SEA"))base*=3;return base;}
+    private long shopPrice(Material m){String n=m.name();String key=n.toLowerCase(Locale.ROOT);if(getConfig().contains("shop.custom."+key))return Math.max(0,getConfig().getLong("shop.custom."+key));ConfigurationSection configured=getConfig().getConfigurationSection("shop");if(configured!=null)for(String cat:configured.getKeys(false))if(configured.isConfigurationSection(cat)&&configured.getConfigurationSection(cat).contains(key))return Math.max(0,configured.getLong(cat+"."+key));long base=80;if(n.contains("NETHERITE")||n.contains("ELYTRA")||n.contains("TOTEM"))base=12000;else if(n.contains("DIAMOND")||n.contains("ANCIENT_DEBRIS")||n.contains("TRIDENT")||n.contains("MACE"))base=2500;else if(n.contains("GOLD")||n.contains("EMERALD")||n.contains("ENDER"))base=900;else if(n.contains("IRON")||n.contains("COPPER")||n.contains("LAPIS"))base=350;else if(n.contains("WOOD")||n.contains("STONE")||n.contains("DIRT")||n.contains("SAND"))base=25;if(n.contains("ENCHANTED")||n.contains("TOTEM")||n.contains("HEART_OF_THE_SEA"))base*=3;return base;}
     private String categoryName(String s){return switch(s){case "blocks"->"Блоки";case "ores"->"Руды";case "armor"->"Броня";case "weapons"->"Оружие";case "tools"->"Инструменты";case "food"->"Еда";case "mob_drops"->"Дроп";case "claims"->"Приваты";default->"Разное";};}
     private String pretty(String s){String[] a=s.split("_");StringJoiner j=new StringJoiner(" ");for(String x:a)j.add(Character.toUpperCase(x.charAt(0))+x.substring(1));return j.toString();}
     @EventHandler public void onShopPriceChat(AsyncPlayerChatEvent event){
@@ -778,7 +779,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
                 String key=material.name().toLowerCase(Locale.ROOT),found=null;
                 ConfigurationSection section=getConfig().getConfigurationSection("shop");
                 if(section!=null)for(String cat:section.getKeys(false))if(section.isConfigurationSection(cat)&&section.getConfigurationSection(cat).contains(key))found="shop."+cat+"."+key;
-                if(found==null){player.sendMessage(col("&cЭтот предмет не имеет отдельной цены в конфиге магазина."));return;}
+                if(found==null)found="shop.custom."+key;
                 getConfig().set(found,price);saveConfig();
                 player.sendMessage(col("&aЦена "+pretty(key)+" изменена на "+price+" coins."));
                 openShop(player,shopCategories.getOrDefault(player.getUniqueId(),"armor"));
