@@ -60,6 +60,9 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     TravelSystem travelSystem;
     NewPlayerProtection newPlayerProtection;
     DuelSystem duelSystem;
+    ItemCooldownSystem itemCooldownSystem;
+    KitSystem kitSystem;
+    CustomItemSystem customItemSystem;
     private boolean newYearCelebrated = false;
     private boolean spawnInviteSent = false;
 
@@ -76,9 +79,16 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         newPlayerProtection.register();
         duelSystem = new DuelSystem(this);
         duelSystem.register();
-        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader","cases","spawn","ah","clan")) {
+        itemCooldownSystem = new ItemCooldownSystem(this);
+        itemCooldownSystem.register();
+        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader","cases","spawn","ah","clan","kit","customitem","custompotion")) {
             PluginCommand c=getCommand(cmd); if(c!=null)c.setExecutor(this);
         }
+        kitSystem = new KitSystem(this);
+        if (getCommand("kit") != null) getCommand("kit").setExecutor(kitSystem);
+        customItemSystem = new CustomItemSystem(this);
+        if (getCommand("customitem") != null) getCommand("customitem").setExecutor(customItemSystem);
+        if (getCommand("custompotion") != null) getCommand("custompotion").setExecutor(customItemSystem);
         long sidebarTicks=Math.max(20,getConfig().getLong("settings.sidebar-update-ticks",40));
         long updateTicks=Math.max(20,getConfig().getLong("settings.sidebar-update-ticks",40));
         sidebarTask=Bukkit.getScheduler().runTaskTimer(this,()->Bukkit.getOnlinePlayers().forEach(this::updateSidebar),updateTicks,updateTicks);
