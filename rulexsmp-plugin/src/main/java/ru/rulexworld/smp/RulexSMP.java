@@ -49,6 +49,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private final Map<UUID,Integer> shopPages = new ConcurrentHashMap<>();
     private final Map<UUID,String> shopCategories = new ConcurrentHashMap<>();
     private final Map<UUID,Integer> questPages = new ConcurrentHashMap<>();
+    private final Map<UUID,Material> pendingShopPrice = new ConcurrentHashMap<>();
     private final String[] categories = {"blocks","ores","armor","weapons","tools","food","mob_drops","misc","claims"};
     private BukkitTask sidebarTask;
     private BukkitTask holidayTask;
@@ -85,11 +86,12 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         duelSystem.register();
         itemCooldownSystem = new ItemCooldownSystem(this);
         itemCooldownSystem.register();
-        for (String cmd : List.of("balance","shop","shopprice","quests","rulesmp","upgrader","cases","spawn","ah","clan","kit","grant","customitem","custompotion","setwarp","warp","fix","tg")) {
+        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader","cases","spawn","ah","clan","kit","grant","customitem","custompotion","setwarp","warp","fix","tg")) {
             PluginCommand c=getCommand(cmd); if(c!=null)c.setExecutor(this);
         }
         kitSystem = new KitSystem(this);
         if (getCommand("kit") != null) getCommand("kit").setExecutor(kitSystem);
+        if (getCommand("free") != null) getCommand("free").setExecutor(kitSystem);
         getServer().getPluginManager().registerEvents(kitSystem, this);
         customItemSystem = new CustomItemSystem(this);
         if (getCommand("customitem") != null) getCommand("customitem").setExecutor(customItemSystem);
@@ -559,6 +561,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         }
         if(c.equals("clan")){if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}if(clanSystem!=null)clanSystem.handle(p,args);else p.sendMessage(col("&cСистема кланов временно недоступна."));return true;}
         if(c.equals("cases")){if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}caseSystem.openCases(p);return true;}
+        if(c.equals("snowmannear")){if(!(sender instanceof Player p)){sender.sendMessage("Команда доступна игроку.");return true;}showNearestSnowman(p);return true;}
         if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}
         switch(c){
             case "spawn" -> {
@@ -617,17 +620,6 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
                 else p.sendMessage(col("&cАукцион временно недоступен. Проверь консоль сервера."));
             }
             case "shop" -> openShop(p,"armor");
-            case "shopprice" -> {
-                if(privilegeSystem==null||!privilegeSystem.id(p.getUniqueId()).equalsIgnoreCase("owner")){p.sendMessage(col("&cТолько Owner может менять цены."));break;}
-                if(args.length!=2){p.sendMessage(col("&e/shopprice <предмет> <цена>"));break;}
-                Material material=Material.matchMaterial(args[0].toUpperCase(Locale.ROOT));
-                try{long price=Long.parseLong(args[1]);if(material==null||price<0||price>1000000000L)throw new NumberFormatException();
-                    String found=null;ConfigurationSection section=getConfig().getConfigurationSection("shop");
-                    if(section!=null)for(String cat:section.getKeys(false))if(section.isConfigurationSection(cat)&&section.getConfigurationSection(cat).contains(material.name().toLowerCase(Locale.ROOT)))found="shop."+cat+"."+material.name().toLowerCase(Locale.ROOT);
-                    if(found==null){p.sendMessage(col("&cПредмет не найден в магазине."));break;}
-                    getConfig().set(found,price);saveConfig();p.sendMessage(col("&aЦена "+pretty(material.name().toLowerCase(Locale.ROOT))+" изменена на "+price+" coins."));openShop(p,shopCategories.getOrDefault(p.getUniqueId(),"armor"));
-                }catch(NumberFormatException ex){p.sendMessage(col("&cУкажи существующий предмет и цену от 0 до 1 000 000 000."));}
-            }
 
             case "quests" -> {if(args.length>0&&args[0].equalsIgnoreCase("top"))showTop(p);else openQuests(p);}
             case "upgrader" -> openUpgrader(p);
@@ -738,7 +730,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
                 inv.setItem(slot,item(m,"&f&lПриват: "+pretty(m.name().toLowerCase(Locale.ROOT)),"&8━━━━━━━━━━━━","&7Радиус: &b"+claimSystem.radius(m)+" блоков","&7Цена: &6"+claimSystem.price(m)+" coins","&a▶ Нажми, чтобы купить","&8━━━━━━━━━━━━","&0claim_buy:"+m.name().toLowerCase(Locale.ROOT)));
             } else {
                 long price=shopPrice(m);
-                inv.setItem(slot,item(m,"&f&l"+pretty(m.name().toLowerCase(Locale.ROOT)),"&8━━━━━━━━━━━━","&7Цена: &b&l"+price+" coins","&a▶ Нажми, чтобы купить","&8━━━━━━━━━━━━","&0buy:"+m.name().toLowerCase(Locale.ROOT)));
+                inv.setItem(slot,item(m,"&f&l"+pretty(m.name().toLowerCase(Locale.ROOT)),"&8━━━━━━━━━━━━","&7Цена: &b&l"+price+" coins","&aЛКМ — купить","&eПКМ — изменить цену (Owner)","&8━━━━━━━━━━━━","&0buy:"+m.name().toLowerCase(Locale.ROOT)));
             }
             slot++;
         }
@@ -772,10 +764,54 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private long shopPrice(Material m){String n=m.name();long base=80;if(n.contains("NETHERITE")||n.contains("ELYTRA")||n.contains("TOTEM"))base=12000;else if(n.contains("DIAMOND")||n.contains("ANCIENT_DEBRIS")||n.contains("TRIDENT")||n.contains("MACE"))base=2500;else if(n.contains("GOLD")||n.contains("EMERALD")||n.contains("ENDER"))base=900;else if(n.contains("IRON")||n.contains("COPPER")||n.contains("LAPIS"))base=350;else if(n.contains("WOOD")||n.contains("STONE")||n.contains("DIRT")||n.contains("SAND"))base=25;if(n.contains("ENCHANTED")||n.contains("TOTEM")||n.contains("HEART_OF_THE_SEA"))base*=3;return base;}
     private String categoryName(String s){return switch(s){case "blocks"->"Блоки";case "ores"->"Руды";case "armor"->"Броня";case "weapons"->"Оружие";case "tools"->"Инструменты";case "food"->"Еда";case "mob_drops"->"Дроп";case "claims"->"Приваты";default->"Разное";};}
     private String pretty(String s){String[] a=s.split("_");StringJoiner j=new StringJoiner(" ");for(String x:a)j.add(Character.toUpperCase(x.charAt(0))+x.substring(1));return j.toString();}
+    @EventHandler public void onShopPriceChat(AsyncPlayerChatEvent event){
+        Material material=pendingShopPrice.remove(event.getPlayer().getUniqueId());
+        if(material==null)return;
+        event.setCancelled(true);
+        String message=event.getMessage().trim();
+        Bukkit.getScheduler().runTask(this,()->{
+            Player player=event.getPlayer();
+            if(message.equalsIgnoreCase("cancel")){player.sendMessage(col("&7Изменение цены отменено."));return;}
+            try{
+                long price=Long.parseLong(message);
+                if(price<0||price>1_000_000_000L)throw new NumberFormatException();
+                String key=material.name().toLowerCase(Locale.ROOT),found=null;
+                ConfigurationSection section=getConfig().getConfigurationSection("shop");
+                if(section!=null)for(String cat:section.getKeys(false))if(section.isConfigurationSection(cat)&&section.getConfigurationSection(cat).contains(key))found="shop."+cat+"."+key;
+                if(found==null){player.sendMessage(col("&cЭтот предмет не имеет отдельной цены в конфиге магазина."));return;}
+                getConfig().set(found,price);saveConfig();
+                player.sendMessage(col("&aЦена "+pretty(key)+" изменена на "+price+" coins."));
+                openShop(player,shopCategories.getOrDefault(player.getUniqueId(),"armor"));
+            }catch(NumberFormatException ex){player.sendMessage(col("&cВведи целое число от 0 до 1 000 000 000. Повтори ПКМ по предмету."));}
+        });
+    }
+
+    private void showNearestSnowman(Player player){
+        List<String> locations=getConfig().getStringList("snowmen.spawned");
+        Location nearest=null;double best=Double.MAX_VALUE;
+        for(String raw:locations){
+            String[] part=raw.split(",");
+            if(part.length<4||!part[0].equalsIgnoreCase(player.getWorld().getName()))continue;
+            try{
+                Location at=new Location(player.getWorld(),Double.parseDouble(part[1])+0.5,Double.parseDouble(part[2])+1,Double.parseDouble(part[3])+0.5);
+                double distance=player.getLocation().distanceSquared(at);
+                if(distance<best){best=distance;nearest=at;}
+            }catch(NumberFormatException ignored){}
+        }
+        if(nearest==null){player.sendMessage(col("&cВ этом мире не найдено снеговиков."));return;}
+        double distance=Math.sqrt(best);
+        Vector direction=nearest.toVector().subtract(player.getLocation().toVector()).setY(0).normalize();
+        double angle=Math.toDegrees(Math.atan2(-direction.getX(),direction.getZ()));
+        String[] compass={"Юг","Юго-запад","Запад","Северо-запад","Север","Северо-восток","Восток","Юго-восток"};
+        int index=Math.floorMod((int)Math.round(angle/45.0),8);
+        player.sendMessage(col("&b❄ Ближайший снеговик: &f"+Math.round(distance)+" блоков &7("+compass[index]+")"));
+        player.sendMessage(col("&7Координаты: &f"+nearest.getBlockX()+", "+nearest.getBlockY()+", "+nearest.getBlockZ()));
+    }
+
     @EventHandler public void onClick(InventoryClickEvent e){
         if(!(e.getWhoClicked() instanceof Player p))return;String title=ChatColor.stripColor(e.getView().getTitle());if(title==null||!title.contains("RULEX SMP"))return;
         e.setCancelled(true);ItemStack it=e.getCurrentItem();if(it==null||!it.hasItemMeta())return;List<String> lore=it.getItemMeta().getLore();
-        if(lore!=null)for(String l:lore){String clean=ChatColor.stripColor(l);if(clean.startsWith("quest:")){claimQuest(p,clean.substring(6));openQuests(p);return;}if(clean.startsWith("upgrade:")){applyUpgrade(p,clean.substring(8));return;}if(clean.startsWith("buy:")){buy(p,clean.substring(4));return;}if(clean.startsWith("claim_buy:")){if(claimSystem!=null){Material m=Material.matchMaterial(clean.substring(10).toUpperCase(Locale.ROOT));if(m!=null)claimSystem.buyClaimBlock(p,m);openShop(p,"claims");}return;}
+        if(lore!=null)for(String l:lore){String clean=ChatColor.stripColor(l);if(clean.startsWith("quest:")){claimQuest(p,clean.substring(6));openQuests(p);return;}if(clean.startsWith("upgrade:")){applyUpgrade(p,clean.substring(8));return;}if(clean.startsWith("buy:")){Material selected=Material.matchMaterial(clean.substring(4).toUpperCase(Locale.ROOT));boolean owner=p.isOp()||(privilegeSystem!=null&&privilegeSystem.id(p.getUniqueId()).equalsIgnoreCase("owner"));if(e.isRightClick()&&owner&&selected!=null){pendingShopPrice.put(p.getUniqueId(),selected);p.closeInventory();p.sendMessage(col("&eВведи новую цену для &f"+pretty(selected.name().toLowerCase(Locale.ROOT))+"&e в чат (0–1 000 000 000). Напиши &ccancel&e для отмены."));return;}if(e.isLeftClick())buy(p,clean.substring(4));return;}if(clean.startsWith("claim_buy:")){if(claimSystem!=null){Material m=Material.matchMaterial(clean.substring(10).toUpperCase(Locale.ROOT));if(m!=null)claimSystem.buyClaimBlock(p,m);openShop(p,"claims");}return;}
             if(clean.equals("shop_prev")){shopPages.merge(p.getUniqueId(),-1,Integer::sum);openShop(p,shopCategories.getOrDefault(p.getUniqueId(),categories[0]));return;}
             if(clean.equals("quest_prev")){questPages.merge(p.getUniqueId(),-1,Integer::sum);openQuests(p);return;}if(clean.equals("quest_next")){questPages.merge(p.getUniqueId(),1,Integer::sum);openQuests(p);return;}
             if(clean.equals("shop_next")){shopPages.merge(p.getUniqueId(),1,Integer::sum);openShop(p,shopCategories.getOrDefault(p.getUniqueId(),categories[0]));return;}}
