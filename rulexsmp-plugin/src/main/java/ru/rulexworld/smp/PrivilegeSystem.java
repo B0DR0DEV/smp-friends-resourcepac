@@ -78,10 +78,14 @@ final class PrivilegeSystem implements Listener {
                 plugin.getConfig().getString("privileges.definitions."+rank+".prefix","&7"));
         boolean staff=rank.equalsIgnoreCase("admin")||rank.equalsIgnoreCase("owner");
         Component name=Component.text(player.getName());
-        if(staff) name=name.color(NamedTextColor.RED).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD);
+        if(staff) {
+            prefixComponent=prefixComponent.color(NamedTextColor.RED).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD);
+            name=name.color(NamedTextColor.RED).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD);
+        }
         Component finalPrefix=prefixComponent;
+        Component finalName=name;
         event.renderer((source,displayName,message,viewer)->
-                finalPrefix.append(name).append(Component.text(": ",NamedTextColor.DARK_GRAY)).append(message));
+                finalPrefix.append(finalName).append(Component.text(": ",NamedTextColor.DARK_GRAY)).append(message));
     }
     void applyNameTags(Scoreboard board){
         for(Player player:Bukkit.getOnlinePlayers()){
