@@ -111,7 +111,7 @@ final class PrivilegeSystem implements Listener {
     }
     List<String> rewardIds(){
         var section=plugin.getConfig().getConfigurationSection("privileges.definitions");if(section==null)return List.of();
-        List<String> out=new ArrayList<>(section.getKeys(false));out.remove("member");return out;
+        List<String> out=new ArrayList<>(section.getKeys(false));out.remove("member");out.removeIf(id -> !id.equalsIgnoreCase("silver") && !id.equalsIgnoreCase("bronze"));return out;
     }
     boolean grantRandom(Player player){
         List<String> ids=rewardIds();if(ids.isEmpty())return false;
