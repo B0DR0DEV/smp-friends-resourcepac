@@ -108,8 +108,11 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         catch (SQLException ex) { getLogger().severe("Auction system startup failed: " + ex.getMessage()); }
         try { clanSystem = new ClanSystem(this); }
         catch (SQLException ex) { getLogger().severe("Clan system startup failed: " + ex.getMessage()); }
-        try { privilegeSystem = new PrivilegeSystem(this); }
-        catch (SQLException ex) { getLogger().severe("Privilege system startup failed: " + ex.getMessage()); }
+        try {
+            privilegeSystem = new PrivilegeSystem(this);
+            Bukkit.getPluginManager().registerEvents(privilegeSystem, this);
+            for (Player online : Bukkit.getOnlinePlayers()) privilegeSystem.applyNameTags(online.getScoreboard());
+        } catch (SQLException ex) { getLogger().severe("Privilege system startup failed: " + ex.getMessage()); }
         winterSnowmen = new WinterSnowmen(this);
         winterSnowmen.start();
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) new QuestPlaceholders().register();
