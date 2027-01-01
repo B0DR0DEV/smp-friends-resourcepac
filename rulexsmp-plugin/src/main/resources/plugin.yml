@@ -50,10 +50,6 @@ commands:
   rank:
     description: Grant a RulexSMP rank from console or as an operator
     permission: rulexsmp.admin
-permissions:
-  rulexsmp.admin:
-    default: op
-
   kit:
     aliases: [kits]
     description: Claim or manage privilege kits
@@ -61,3 +57,7 @@ permissions:
     description: Create a custom named item in hand
   custompotion:
     description: Create a custom potion
+permissions:
+  rulexsmp.admin:
+    default: op
+
