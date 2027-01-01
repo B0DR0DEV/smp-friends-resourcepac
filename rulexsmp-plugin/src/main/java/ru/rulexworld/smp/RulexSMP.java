@@ -58,7 +58,6 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     ClanSystem clanSystem;
     PrivilegeSystem privilegeSystem;
     TravelSystem travelSystem;
-    DuelSystem duelSystem;
     private boolean newYearCelebrated = false;
     private boolean spawnInviteSent = false;
 
@@ -71,8 +70,6 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         getServer().getPluginManager().registerEvents(this,this);
         try { travelSystem = new TravelSystem(this); travelSystem.register(); }
         catch (SQLException ex) { getLogger().severe("Travel system startup failed: " + ex.getMessage()); }
-        duelSystem = new DuelSystem(this);
-        duelSystem.register();
         for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader","cases","spawn","ah","clan")) {
             PluginCommand c=getCommand(cmd); if(c!=null)c.setExecutor(this);
         }
@@ -772,7 +769,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     @EventHandler public void onFish(PlayerFishEvent e){if(e.getState()!=PlayerFishEvent.State.CAUGHT_FISH||!(e.getCaught() instanceof Item item))return;String mat=item.getItemStack().getType().name();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("fish".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(mat))addProgress(e.getPlayer().getUniqueId(),q,item.getItemStack().getAmount());}}
     @EventHandler public void onPlayerKill(PlayerDeathEvent e){Player killer=e.getEntity().getKiller();if(killer==null)return;for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("player_kill".equalsIgnoreCase(s.getString("type")))addProgress(killer.getUniqueId(),q,1);}}
     @EventHandler public void onEnchant(EnchantItemEvent e){Player p=e.getEnchanter();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("enchant".equalsIgnoreCase(s.getString("type")))addProgress(p.getUniqueId(),q,1);}}
-    void updatePlayerPresentation(Player p){updateSidebar(p); if(duelSystem!=null)duelSystem.refresh(p);}
+    void updatePlayerPresentation(Player p){updateSidebar(p);}
     @EventHandler public void onJoin(PlayerJoinEvent e){
         Player p=e.getPlayer(); boolean first=false;
         synchronized(db){
