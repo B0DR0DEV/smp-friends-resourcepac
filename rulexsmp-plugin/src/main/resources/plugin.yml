@@ -73,6 +73,10 @@ commands:
     description: Repair held item or all equipment
   tg:
     description: Open the RulexSMP Telegram link book
+  killer:
+    description: Create a persistent player bounty
+  ec:
+    description: Open your ender chest
 permissions:
   rulexsmp.admin:
     default: op
