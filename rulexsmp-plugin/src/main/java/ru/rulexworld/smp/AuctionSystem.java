@@ -21,6 +21,7 @@ final class AuctionSystem implements Listener {
     private final RulexSMP plugin;
     private final Connection db;
     private final Map<UUID, Integer> pages = new HashMap<>();
+    private final Map<UUID,Long> pendingBuys = new HashMap<>();
 
     AuctionSystem(RulexSMP plugin) throws SQLException {
         this.plugin = plugin;
@@ -143,6 +144,7 @@ final class AuctionSystem implements Listener {
             player.sendMessage(plugin.col("&cНе удалось загрузить аукцион."));
         }
         inv.setItem(45, item(Material.ARROW, "&b← Назад", "&0ah_prev"));
+        inv.setItem(46, item(Material.BOOK, "&eМои товары", "&7Посмотреть выставленные лоты", "&0ah_mine"));
         inv.setItem(49, item(Material.BARRIER, "&cЗакрыть"));
         inv.setItem(53, item(Material.ARROW, "&bВперёд →", "&0ah_next"));
         player.openInventory(inv);
@@ -152,7 +154,10 @@ final class AuctionSystem implements Listener {
     public void onClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
         String title = ChatColor.stripColor(event.getView().getTitle());
-        if (title == null || !title.contains("АУКЦИОН")) return;
+        if (title == null) return;
+        if(title.contains("МОИ ТОВАРЫ")){event.setCancelled(true);ItemStack it=event.getCurrentItem();if(it==null||!it.hasItemMeta()||it.getItemMeta().getLore()==null)return;for(String line:it.getItemMeta().getLore()){String v=ChatColor.stripColor(line);if(v.equals("ah_back")){open(player);return;}if(v.startsWith("ah_return:")){try{returnListing(player,Long.parseLong(v.substring(10)));}catch(NumberFormatException ignored){}return;}}return;}
+        if(title.contains("ПОДТВЕРЖДЕНИЕ ПОКУПКИ")){event.setCancelled(true);ItemStack choice=event.getCurrentItem();if(choice==null||!choice.hasItemMeta()||choice.getItemMeta().getLore()==null)return;for(String line:choice.getItemMeta().getLore()){String v=ChatColor.stripColor(line);if(v.equals("ah_confirm_yes")){Long id=pendingBuys.remove(player.getUniqueId());player.closeInventory();if(id!=null)buy(player,id);open(player);return;}if(v.equals("ah_confirm_no")){pendingBuys.remove(player.getUniqueId());open(player);return;}}return;}
+        if (!title.contains("АУКЦИОН")) return;
         event.setCancelled(true);
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || !clicked.hasItemMeta()) return;
@@ -163,14 +168,39 @@ final class AuctionSystem implements Listener {
             String plain = ChatColor.stripColor(line);
             if (plain.equals("ah_prev")) { pages.merge(player.getUniqueId(), -1, Integer::sum); open(player); return; }
             if (plain.equals("ah_next")) { pages.merge(player.getUniqueId(), 1, Integer::sum); open(player); return; }
+            if (plain.equals("ah_mine")) { openMine(player); return; }
             if (plain.startsWith("ah_buy:")) {
-                try { buy(player, Long.parseLong(plain.substring(7))); }
+                try { confirmBuy(player, Long.parseLong(plain.substring(7))); }
                 catch (NumberFormatException ignored) {}
-                open(player);
                 return;
             }
         }
         if (event.getRawSlot() == 49) player.closeInventory();
+    }
+
+    private void confirmBuy(Player player,long id){
+        try(PreparedStatement ps=db.prepareStatement("SELECT seller,price,item FROM auction_listings WHERE id=? AND expires_at>?")){
+            ps.setLong(1,id);ps.setLong(2,System.currentTimeMillis());try(ResultSet rs=ps.executeQuery()){
+                if(!rs.next()){player.sendMessage(plugin.col("&cЛот уже недоступен."));open(player);return;}
+                if(rs.getString(1).equals(player.getUniqueId().toString())){player.sendMessage(plugin.col("&cНельзя купить свой лот."));open(player);return;}
+                ItemStack stack=ItemStack.deserializeBytes(rs.getBytes(3));long price=rs.getLong(2);pendingBuys.put(player.getUniqueId(),id);
+                Inventory inv=Bukkit.createInventory(null,27,plugin.col("&0Подтверждение покупки"));
+                inv.setItem(11,item(Material.LIME_WOOL,"&a&lПодтвердить","&7Купить за &6"+price+" coins","&0ah_confirm_yes"));inv.setItem(13,stack);inv.setItem(15,item(Material.RED_WOOL,"&c&lОтмена","&0ah_confirm_no"));player.openInventory(inv);
+            }
+        }catch(SQLException ex){player.sendMessage(plugin.col("&cНе удалось проверить лот."));open(player);}
+    }
+    private void openMine(Player player){
+        Inventory inv=Bukkit.createInventory(null,54,plugin.col("&0✦ RULEX SMP / МОИ ТОВАРЫ"));
+        for(int i=0;i<54;i++)inv.setItem(i,item(Material.BLACK_STAINED_GLASS_PANE," "));
+        inv.setItem(4,item(Material.BOOK,"&e&lТвои выставленные товары","&7Нажми на лот, чтобы снять его"));
+        try(PreparedStatement ps=db.prepareStatement("SELECT id,price,item FROM auction_listings WHERE seller=? AND expires_at>? ORDER BY created_at DESC LIMIT 36")){
+            ps.setString(1,player.getUniqueId().toString());ps.setLong(2,System.currentTimeMillis());try(ResultSet rs=ps.executeQuery()){int slot=9;while(rs.next()&&slot<45){long id=rs.getLong(1),price=rs.getLong(2);ItemStack stack=ItemStack.deserializeBytes(rs.getBytes(3));ItemMeta m=stack.getItemMeta();List<String> lore=m!=null&&m.hasLore()?new ArrayList<>(m.getLore()):new ArrayList<>();lore.add(plugin.col("&7Цена: &6"+price+" coins"));lore.add(plugin.col("&aНажми, чтобы забрать предмет"));lore.add(plugin.col("&0ah_return:"+id));if(m!=null){m.setLore(lore);stack.setItemMeta(m);}inv.setItem(slot++,stack);}}
+        }catch(SQLException ex){player.sendMessage(plugin.col("&cНе удалось загрузить твои лоты."));}
+        inv.setItem(45,item(Material.ARROW,"&b← Назад","&0ah_back"));player.openInventory(inv);
+    }
+    private void returnListing(Player player,long id){
+        try{synchronized(db){try(PreparedStatement ps=db.prepareStatement("SELECT item FROM auction_listings WHERE id=? AND seller=?")){ps.setLong(1,id);ps.setString(2,player.getUniqueId().toString());try(ResultSet rs=ps.executeQuery()){if(!rs.next()){player.sendMessage(plugin.col("&cЛот не найден."));return;}ItemStack stack=ItemStack.deserializeBytes(rs.getBytes(1));try(PreparedStatement del=db.prepareStatement("DELETE FROM auction_listings WHERE id=? AND seller=?")){del.setLong(1,id);del.setString(2,player.getUniqueId().toString());if(del.executeUpdate()!=1)return;}try(PreparedStatement mail=db.prepareStatement("INSERT INTO auction_mail(owner,item,created_at) VALUES(?,?,?)")){mail.setString(1,player.getUniqueId().toString());mail.setBytes(2,stack.serializeAsBytes());mail.setLong(3,System.currentTimeMillis());mail.executeUpdate();}deliverMail(player);player.sendMessage(plugin.col("&aЛот снят, предмет возвращён."));}}}}catch(SQLException ex){player.sendMessage(plugin.col("&cНе удалось снять лот."));}
+        openMine(player);
     }
 
     private void buy(Player buyer, long id) {
