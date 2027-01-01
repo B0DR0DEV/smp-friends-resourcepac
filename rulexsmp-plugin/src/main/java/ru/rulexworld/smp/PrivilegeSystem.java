@@ -61,7 +61,7 @@ final class PrivilegeSystem implements Listener {
                 plugin.getConfig().getString("privileges.definitions."+rank+".prefix","&7"));
         boolean staff=rank.equalsIgnoreCase("admin")||rank.equalsIgnoreCase("owner");
         Component name=Component.text(player.getName());
-        if(staff) name=name.color(NamedTextColor.RED).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD);
+        if(staff) { prefixComponent=prefixComponent.color(NamedTextColor.RED).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD); name=name.color(NamedTextColor.RED).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD); }
         player.playerListName(prefixComponent.append(name));
     }
     @EventHandler(priority=org.bukkit.event.EventPriority.MONITOR)
@@ -79,8 +79,9 @@ final class PrivilegeSystem implements Listener {
         boolean staff=rank.equalsIgnoreCase("admin")||rank.equalsIgnoreCase("owner");
         Component name=Component.text(player.getName());
         if(staff) name=name.color(NamedTextColor.RED).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD);
+        Component finalPrefix=prefixComponent;
         event.renderer((source,displayName,message,viewer)->
-                prefixComponent.append(name).append(Component.text(": ",NamedTextColor.DARK_GRAY)).append(message));
+                finalPrefix.append(name).append(Component.text(": ",NamedTextColor.DARK_GRAY)).append(message));
     }
     void applyNameTags(Scoreboard board){
         for(Player player:Bukkit.getOnlinePlayers()){
@@ -88,10 +89,13 @@ final class PrivilegeSystem implements Listener {
             String teamName=("rx_"+rank).substring(0,Math.min(16,("rx_"+rank).length()));
             Team team=board.getTeam(teamName);
             if(team==null)team=board.registerNewTeam(teamName);
-            team.prefix(LegacyComponentSerializer.legacyAmpersand().deserialize(
-                    plugin.getConfig().getString("privileges.definitions."+rank+".prefix","&7")));
-            if(rank.equalsIgnoreCase("owner")||rank.equalsIgnoreCase("admin"))
+            Component tag=LegacyComponentSerializer.legacyAmpersand().deserialize(
+                    plugin.getConfig().getString("privileges.definitions."+rank+".prefix","&7"));
+            if(rank.equalsIgnoreCase("owner")||rank.equalsIgnoreCase("admin")) {
+                tag=tag.color(NamedTextColor.RED).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD);
                 team.setColor(org.bukkit.ChatColor.RED);
+            }
+            team.prefix(tag);
             team.addEntry(player.getName());
         }
     }
