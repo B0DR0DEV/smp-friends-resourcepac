@@ -89,7 +89,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             PluginCommand c=getCommand(cmd); if(c!=null)c.setExecutor(this);
         }
         kitSystem = new KitSystem(this);
-        if (getCommand("kit") != null) getCommand("kit").setExecutor(kitSystem);\n        getServer().getPluginManager().registerEvents(kitSystem, this);
+        if (getCommand("kit") != null) getCommand("kit").setExecutor(kitSystem);
+        getServer().getPluginManager().registerEvents(kitSystem, this);
         customItemSystem = new CustomItemSystem(this);
         if (getCommand("customitem") != null) getCommand("customitem").setExecutor(customItemSystem);
         if (getCommand("custompotion") != null) getCommand("custompotion").setExecutor(customItemSystem);
