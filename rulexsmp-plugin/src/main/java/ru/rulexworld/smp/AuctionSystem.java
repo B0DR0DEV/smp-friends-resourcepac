@@ -8,6 +8,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -155,6 +156,7 @@ final class AuctionSystem implements Listener {
         if (!(event.getWhoClicked() instanceof Player player)) return;
         String title = ChatColor.stripColor(event.getView().getTitle());
         if (title == null) return;
+        title = title.toUpperCase(Locale.ROOT);
         if(title.contains("МОИ ТОВАРЫ")){event.setCancelled(true);ItemStack it=event.getCurrentItem();if(it==null||!it.hasItemMeta()||it.getItemMeta().getLore()==null)return;for(String line:it.getItemMeta().getLore()){String v=ChatColor.stripColor(line);if(v.equals("ah_back")){open(player);return;}if(v.startsWith("ah_return:")){try{returnListing(player,Long.parseLong(v.substring(10)));}catch(NumberFormatException ignored){}return;}}return;}
         if(title.contains("ПОДТВЕРЖДЕНИЕ ПОКУПКИ")){event.setCancelled(true);ItemStack choice=event.getCurrentItem();if(choice==null||!choice.hasItemMeta()||choice.getItemMeta().getLore()==null)return;for(String line:choice.getItemMeta().getLore()){String v=ChatColor.stripColor(line);if(v.equals("ah_confirm_yes")){Long id=pendingBuys.remove(player.getUniqueId());player.closeInventory();if(id!=null)buy(player,id);open(player);return;}if(v.equals("ah_confirm_no")){pendingBuys.remove(player.getUniqueId());open(player);return;}}return;}
         if (!title.contains("АУКЦИОН")) return;
@@ -176,6 +178,18 @@ final class AuctionSystem implements Listener {
             }
         }
         if (event.getRawSlot() == 49) player.closeInventory();
+    }
+
+    @EventHandler
+    public void onDrag(InventoryDragEvent event) {
+        String title = ChatColor.stripColor(event.getView().getTitle());
+        if (title == null) return;
+        String normalized = title.toUpperCase(Locale.ROOT);
+        if (normalized.contains("АУКЦИОН")
+                || normalized.contains("МОИ ТОВАРЫ")
+                || normalized.contains("ПОДТВЕРЖДЕНИЕ ПОКУПКИ")) {
+            event.setCancelled(true);
+        }
     }
 
     private void confirmBuy(Player player,long id){
