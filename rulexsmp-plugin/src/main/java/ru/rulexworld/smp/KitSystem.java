@@ -135,24 +135,25 @@ final class KitSystem implements CommandExecutor, Listener {
         }
         if(title.startsWith(VIEW_PREFIX)){
             e.setCancelled(true);
-            if(owner(p)&&e.getRawSlot()==53){String key=title.substring(VIEW_PREFIX.length());openKit(p,key,true);}
+            if(owner(p) && e.getRawSlot()==53){String key=title.substring(VIEW_PREFIX.length());openKit(p,key,true);}
             return;
         }
         if(title.startsWith(EDIT_PREFIX)){
             if(!owner(p)||!editing.containsKey(p.getUniqueId())){e.setCancelled(true);return;}
-            if(e.getClickedInventory()!=e.getView().getTopInventory())e.setCancelled(true);
-            if(e.getRawSlot()>=45)e.setCancelled(true);
+            if(e.getRawSlot() >= 45) { e.setCancelled(true); return; }
+            if(e.isShiftClick() && e.getClickedInventory() == e.getView().getBottomInventory()) { e.setCancelled(true); return; }
         }
     }
     @EventHandler public void drag(InventoryDragEvent e){
         if(!(e.getWhoClicked() instanceof Player p))return;
         String title=e.getView().getTitle();
         if(title.startsWith(VIEW_PREFIX))e.setCancelled(true);
-        if(title.startsWith(EDIT_PREFIX)&&(!owner(p)||e.getRawSlots().stream().anyMatch(slot->slot>=45)))e.setCancelled(true);
+        if(title.startsWith(EDIT_PREFIX) && (!owner(p) || e.getRawSlots().stream().anyMatch(slot -> slot >= 45))) e.setCancelled(true);
     }
     @EventHandler public void close(InventoryCloseEvent e){
         if(!(e.getPlayer() instanceof Player p))return;String title=e.getView().getTitle();
-        if(!title.startsWith(EDIT_PREFIX)||!editing.containsKey(p.getUniqueId()))return;
+        if(!title.startsWith(EDIT_PREFIX) || !editing.containsKey(p.getUniqueId())) return;
+        if(!owner(p)) { editing.remove(p.getUniqueId()); return; }
         String key=editing.remove(p.getUniqueId());List<ItemStack> items=new ArrayList<>();
         for(int i=0;i<45;i++){ItemStack it=e.getInventory().getItem(i);if(it!=null&&!it.getType().isAir())items.add(it.clone());}
         plugin.getConfig().set("kits."+key+".items",items);plugin.saveConfig();p.sendMessage("§aСостав кита "+key+" сохранён.");
