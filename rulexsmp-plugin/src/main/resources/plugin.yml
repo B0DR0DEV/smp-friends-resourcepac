@@ -36,6 +36,9 @@ commands:
     description: Delete a saved home
   homes:
     description: List your saved homes
+  tpa:
+    aliases: [tpaccept, tpdeny]
+    description: Request or respond to player teleportation
   ah:
     aliases: [auc, auction]
     description: Open the player auction or list an item
