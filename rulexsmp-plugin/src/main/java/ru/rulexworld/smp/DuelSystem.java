@@ -23,6 +23,8 @@ final class DuelSystem implements Listener, CommandExecutor {
     private final Map<UUID, Long> taggedUntil = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> opponents = new ConcurrentHashMap<>();
     private final Map<UUID, BukkitTask> expiryTasks = new ConcurrentHashMap<>();
+    private final Map<UUID, BukkitTask> countdownTasks = new ConcurrentHashMap<>();
+    private final Set<UUID> quitProcessed = ConcurrentHashMap.newKeySet();
     private final Random random = new Random();
 
     DuelSystem(RulexSMP plugin) { this.plugin = plugin; }
@@ -94,8 +96,23 @@ final class DuelSystem implements Listener, CommandExecutor {
     }
 
     private void tag(Player player) {
-        taggedUntil.put(player.getUniqueId(), System.currentTimeMillis() + COMBAT_MS);
-        player.sendActionBar(Component.text("⚔ PvP-кд: 30 секунд после последнего удара"));
+        UUID id = player.getUniqueId();
+        taggedUntil.put(id, System.currentTimeMillis() + COMBAT_MS);
+        BukkitTask old = countdownTasks.remove(id);
+        if (old != null) old.cancel();
+        BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            Player online = Bukkit.getPlayer(id);
+            Long end = taggedUntil.get(id);
+            if (online == null || end == null) return;
+            long seconds = Math.max(0L, (end - System.currentTimeMillis() + 999L) / 1000L);
+            if (seconds <= 0) {
+                taggedUntil.remove(id);
+                BukkitTask current = countdownTasks.remove(id);
+                if (current != null) current.cancel();
+                online.sendActionBar(Component.text("✓ PvP-кд завершён"));
+            } else online.sendActionBar(Component.text("⚔ Не выходи! До конца PvP-кд: " + seconds + " сек."));
+        }, 0L, 20L);
+        countdownTasks.put(id, task);
     }
     private boolean isTagged(Player p) {
         Long until = taggedUntil.get(p.getUniqueId());
@@ -104,14 +121,26 @@ final class DuelSystem implements Listener, CommandExecutor {
 
     @EventHandler public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
-        if (isTagged(player)) {
+        UUID id = player.getUniqueId();
+        if (isTagged(player) && quitProcessed.add(id)) {
             Location at = player.getLocation();
-            for (var item : player.getInventory().getContents()) if (item != null && item.getType() != Material.AIR) at.getWorld().dropItemNaturally(at, item);
-            for (var item : player.getInventory().getArmorContents()) if (item != null && item.getType() != Material.AIR) at.getWorld().dropItemNaturally(at, item);
-            player.getInventory().clear(); player.getInventory().setArmorContents(null);
+            List<org.bukkit.inventory.ItemStack> drops = new ArrayList<>();
+            for (var item : player.getInventory().getStorageContents())
+                if (item != null && !item.getType().isAir()) drops.add(item.clone());
+            for (var item : player.getInventory().getArmorContents())
+                if (item != null && !item.getType().isAir()) drops.add(item.clone());
+            var offhand = player.getInventory().getItemInOffHand();
+            if (offhand != null && !offhand.getType().isAir()) drops.add(offhand.clone());
+            player.getInventory().clear();
+            player.getInventory().setArmorContents(new org.bukkit.inventory.ItemStack[4]);
+            player.getInventory().setItemInOffHand(null);
+            player.saveData();
+            for (var item : drops) at.getWorld().dropItemNaturally(at, item);
             Bukkit.broadcastMessage(ChatColor.RED + player.getName() + " вышел во время PvP и потерял вещи из инвентаря.");
         }
-        taggedUntil.remove(player.getUniqueId());
+        BukkitTask countdown = countdownTasks.remove(id);
+        if (countdown != null) countdown.cancel();
+        taggedUntil.remove(id);
         UUID opponent = opponents.remove(player.getUniqueId());
         if (opponent != null) opponents.remove(opponent);
         requests.remove(player.getUniqueId());
