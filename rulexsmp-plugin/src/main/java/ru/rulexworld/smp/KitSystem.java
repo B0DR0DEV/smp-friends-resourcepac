@@ -38,7 +38,7 @@ final class KitSystem implements CommandExecutor, Listener {
         }
         plugin.saveConfig();
     }
-    private boolean owner(Player p) {
+    private boolean moderator(Player p) { String id=plugin.privilegeSystem==null?"":plugin.privilegeSystem.id(p.getUniqueId()); return p.isOp()||id.equalsIgnoreCase("moderator")||id.equalsIgnoreCase("mod")||id.equalsIgnoreCase("admin"); }\n    private boolean owner(Player p) {
         return p.isOp() || (plugin.privilegeSystem != null && plugin.privilegeSystem.id(p.getUniqueId()).equalsIgnoreCase("owner"));
     }
     private ItemStack icon(Material mat, String name, String... lore) {
@@ -161,13 +161,13 @@ final class KitSystem implements CommandExecutor, Listener {
     private void claim(Player p,String key){
         ConfigurationSection kit=plugin.getConfig().getConfigurationSection("kits."+key);if(kit==null)return;
         String required=kit.getString("privilege",key),actual=plugin.privilegeSystem==null?"member":plugin.privilegeSystem.id(p.getUniqueId());
-        if(!owner(p)&&!actual.equalsIgnoreCase(required)){p.sendMessage("§cЭтот кит доступен рангу "+required+".");return;}
+        if(!owner(p)&&!moderator(p)&&!actual.equalsIgnoreCase(required)){p.sendMessage("§cЭтот кит доступен рангу "+required+".");return;}
         long wait=kit.getLong("cooldown-seconds",86400),now=System.currentTimeMillis(),next=cooldowns.getOrDefault(p.getUniqueId(),Map.of()).getOrDefault(key,0L);
-        if(next>now){p.sendMessage("§cКит будет доступен через "+((next-now+999)/1000)+" сек.");return;}
+        if(!moderator(p)&&next>now){p.sendMessage("§cКит будет доступен через "+((next-now+999)/1000)+" сек.");return;}
         List<?> items=kit.getList("items",List.of());if(items.isEmpty()){p.sendMessage("§cКит пуст. Owner может настроить его через /kits.");return;}
         for(Object value:items)if(value instanceof ItemStack it&&!it.getType().isAir()){
             Map<Integer,ItemStack> overflow=p.getInventory().addItem(it.clone());overflow.values().forEach(x->p.getWorld().dropItemNaturally(p.getLocation(),x));
         }
-        cooldowns.computeIfAbsent(p.getUniqueId(),x->new HashMap<>()).put(key,now+wait*1000L);p.sendMessage("§aКит "+key+" получен.");
+        if(!moderator(p))cooldowns.computeIfAbsent(p.getUniqueId(),x->new HashMap<>()).put(key,now+wait*1000L);p.sendMessage("§aКит "+key+" получен.");
     }
 }
