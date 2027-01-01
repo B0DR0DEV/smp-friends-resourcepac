@@ -278,10 +278,9 @@ public final class WinterSnowmen implements Listener {
     private void startRewardRoulette(Player player) {
         final String[] previews = {
                 "§e50 coins", "§bЖелезо ×8", "§aЗолотые яблоки ×2",
-                "§dАлмаз ×1", "§6КЛЮЧ ОТ КЕЙСА", "§fЕда ×8"
+                "§dАлмаз ×1", "§fЕда ×8", "§bОпыт ×4"
         };
         final Random random = new Random();
-        final boolean rareKey = random.nextDouble() < 0.35;
         final int[] step = {0};
         player.sendTitle("§b❄ СНЕГОВИК", "§7Крутится награда...", 0, 30, 5);
         Bukkit.getScheduler().runTaskTimer(plugin, task -> {
@@ -295,16 +294,7 @@ public final class WinterSnowmen implements Listener {
             step[0]++;
             if (step[0] >= 18) {
                 task.cancel();
-                if (rareKey) {
-                    if (plugin instanceof RulexSMP rulex && rulex.caseSystem != null) {
-                        rulex.caseSystem.giveRandomKey(player);
-                        player.sendTitle("§6✦ РЕДКАЯ НАГРАДА!", "§eКлюч от случайного кейса", 5, 45, 10);
-                    } else {
-                        player.sendMessage("§b❄ §fРедкий подарок: ключи временно недоступны.");
-                    }
-                } else {
-                    grantCommonReward(player, random);
-                }
+                grantCommonReward(player, random);
                 player.spawnParticle(Particle.FIREWORK, player.getLocation().add(0, 1, 0), 28, .5, .5, .5, .04);
                 player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1.1f);
             }
