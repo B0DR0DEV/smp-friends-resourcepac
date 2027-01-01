@@ -45,6 +45,11 @@ commands:
   clan:
     aliases: [clans]
     description: Create and manage your clan
+  duel:
+    description: Challenge a player to a duel
+  rank:
+    description: Grant a RulexSMP rank from console or as an operator
+    permission: rulexsmp.admin
 permissions:
   rulexsmp.admin:
     default: op
