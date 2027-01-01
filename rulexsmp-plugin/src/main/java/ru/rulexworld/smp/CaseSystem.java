@@ -13,6 +13,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
@@ -23,6 +24,7 @@ final class CaseSystem implements Listener {
     private static final List<String> TYPES = List.of("coins", "kits", "donate", "privileges");
     private final RulexSMP plugin;
     private Connection db;
+    private final Map<UUID, BukkitTask> activeSpins = new HashMap<>();
 
     CaseSystem(RulexSMP plugin) { this.plugin = plugin; }
 
@@ -130,7 +132,9 @@ final class CaseSystem implements Listener {
     public void onClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
         String title = ChatColor.stripColor(event.getView().getTitle());
-        if (title == null || !title.contains("RULEX SMP") || !title.contains("КЕЙСЫ")) return;
+        if (title == null || !title.contains("RULEX SMP")) return;
+        if (title.contains("ПРОКРУТКА КЕЙСА")) { event.setCancelled(true); return; }
+        if (!title.contains("КЕЙСЫ")) return;
         event.setCancelled(true);
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || !clicked.hasItemMeta() || clicked.getItemMeta().getLore() == null) return;
@@ -151,15 +155,77 @@ final class CaseSystem implements Listener {
             openCases(player);
             return;
         }
-        player.closeInventory();
+        startSpin(player, type);
+    }
+
+    private void startSpin(Player player, String type) {
+        String title = plugin.col("&0✦ RULEX SMP &8/ &bПРОКРУТКА КЕЙСА");
+        Inventory spin = Bukkit.createInventory(null, 27, title);
+        for (int i = 0; i < 27; i++) spin.setItem(i, item(Material.BLACK_STAINED_GLASS_PANE, " "));
+        int[] slots = {10, 11, 12, 13, 14, 15, 16};
+        Material[] pool = previewMaterials(type);
+        player.openInventory(spin);
         player.playSound(player.getLocation(), Sound.BLOCK_CHEST_OPEN, 1f, 1.1f);
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            String reward = reward(player, type);
-            player.sendMessage(plugin.col("&b&lRULEX CASES &8» &fКейс открыт: &b" + name(type)));
-            player.sendMessage(plugin.col("&aНаграда: &f" + reward));
-            player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1.2f);
-            player.spawnParticle(org.bukkit.Particle.TOTEM_OF_UNDYING, player.getLocation().add(0, 1, 0), 24, .4, .5, .4, .05);
-        }, 12L);
+        final int[] step = {0};
+        final int[] next = {0};
+        final Random random = new Random();
+        BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (!player.isOnline() || !player.getOpenInventory().getTitle().equals(title)) {
+                BukkitTask running = activeSpins.remove(player.getUniqueId());
+                if (running != null) running.cancel();
+                return;
+            }
+            step[0]++;
+            if (step[0] >= next[0]) {
+                for (int slot : slots) {
+                    Material material = pool[random.nextInt(pool.length)];
+                    spin.setItem(slot, item(material, "&e✦ " + prettyMaterial(material)));
+                }
+                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.55f,
+                        Math.max(0.55f, 1.8f - step[0] * 0.025f));
+                next[0] = step[0] < 12 ? step[0] + 1 : step[0] < 20 ? step[0] + 2 : step[0] < 26 ? step[0] + 3 : step[0] + 5;
+            }
+            if (step[0] >= 34) {
+                BukkitTask running = activeSpins.remove(player.getUniqueId());
+                if (running != null) running.cancel();
+                String result = reward(player, type);
+                for (int slot : slots) spin.setItem(slot, item(Material.LIGHT_BLUE_STAINED_GLASS_PANE, "&b✦"));
+                spin.setItem(13, item(Material.NETHER_STAR, "&a&lНАГРАДА ПОЛУЧЕНА",
+                        "&7Кейс: &f" + name(type), "&a" + result, "&8Предметы уже выданы."));
+                player.sendMessage(plugin.col("&b&lRULEX CASES &8» &fКейс открыт: &b" + name(type)));
+                player.sendMessage(plugin.col("&aНаграда: &f" + result));
+                player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1.2f);
+                player.spawnParticle(org.bukkit.Particle.TOTEM_OF_UNDYING, player.getLocation().add(0, 1, 0), 24, .4, .5, .4, .05);
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (player.isOnline() && player.getOpenInventory().getTitle().equals(title)) openCases(player);
+                }, 50L);
+            }
+        }, 0L, 1L);
+        activeSpins.put(player.getUniqueId(), task);
+    }
+
+    private Material[] previewMaterials(String type) {
+        if (type.equals("coins")) return new Material[]{Material.GOLD_INGOT, Material.GOLD_NUGGET, Material.EMERALD, Material.DIAMOND};
+        if (type.equals("privileges")) return new Material[]{Material.NETHER_STAR, Material.EMERALD, Material.DIAMOND, Material.TOTEM_OF_UNDYING};
+        String path = type.equals("kits") ? "cases.kits.rewards" : "cases.donate.rewards";
+        List<Material> materials = new ArrayList<>();
+        for (String raw : plugin.getConfig().getStringList(path)) {
+            String[] parts = raw.split(":");
+            Material material = parts.length > 0 ? Material.matchMaterial(parts[0].trim()) : null;
+            if (material != null && material.isItem() && !material.isAir()) materials.add(material);
+        }
+        if (materials.isEmpty()) materials.add(Material.CHEST);
+        return materials.toArray(new Material[0]);
+    }
+
+    private String prettyMaterial(Material material) {
+        String raw = material.name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        StringBuilder out = new StringBuilder();
+        for (String word : raw.split(" ")) {
+            if (out.length() > 0) out.append(' ');
+            out.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+        }
+        return out.toString();
     }
 
     private String reward(Player player, String type) {
