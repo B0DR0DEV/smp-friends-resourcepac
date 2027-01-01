@@ -16,6 +16,9 @@ import org.bukkit.event.player.*;
 import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.BookMeta;
+import org.bukkit.inventory.meta.Damageable;
+import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.inventory.meta.FireworkMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
@@ -81,7 +84,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         duelSystem.register();
         itemCooldownSystem = new ItemCooldownSystem(this);
         itemCooldownSystem.register();
-        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader","cases","spawn","ah","clan","kit","customitem","custompotion")) {
+        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader","cases","spawn","ah","clan","kit","customitem","custompotion","setwarp","warp","fix","tg")) {
             PluginCommand c=getCommand(cmd); if(c!=null)c.setExecutor(this);
         }
         kitSystem = new KitSystem(this);
@@ -553,6 +556,44 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
                 }
             }
             case "balance" -> p.sendMessage(col("&b&lRULEX SMP &8» &fБаланс: &a"+balance(p.getUniqueId())+" coins"));
+            case "setwarp" -> {
+                if(args.length!=1){p.sendMessage(col("&eИспользование: /setwarp <название>"));break;}
+                String key=args[0].toLowerCase(Locale.ROOT);
+                if(!key.matches("[a-z0-9_-]{2,24}")){p.sendMessage(col("&cНазвание: 2-24 символа, латиница/цифры/_/-."));break;}
+                Location at=p.getLocation(); String path="warps."+key;
+                getConfig().set(path+".world",at.getWorld().getName());
+                getConfig().set(path+".x",at.getX());getConfig().set(path+".y",at.getY());getConfig().set(path+".z",at.getZ());
+                getConfig().set(path+".yaw",at.getYaw());getConfig().set(path+".pitch",at.getPitch());
+                saveConfig();p.sendMessage(col("&aВарп &f"+key+"&a установлен."));
+            }
+            case "warp" -> {
+                if(args.length!=1){p.sendMessage(col("&eИспользование: /warp <название>"));break;}
+                String path="warps."+args[0].toLowerCase(Locale.ROOT);
+                World w=Bukkit.getWorld(getConfig().getString(path+".world",""));
+                if(w==null||!getConfig().contains(path+".x")){p.sendMessage(col("&cВарп не найден."));break;}
+                Location at=new Location(w,getConfig().getDouble(path+".x"),getConfig().getDouble(path+".y"),getConfig().getDouble(path+".z"),(float)getConfig().getDouble(path+".yaw"),(float)getConfig().getDouble(path+".pitch"));
+                p.teleportAsync(at).thenAccept(ok->Bukkit.getScheduler().runTask(this,()->{if(p.isOnline())p.sendMessage(col(ok?"&aТелепортация на варп выполнена.":"&cНе удалось телепортироваться."));}));
+            }
+            case "fix" -> {
+                if(args.length>0&&args[0].equalsIgnoreCase("all")){
+                    int fixed=0;
+                    for(ItemStack item:p.getInventory().getStorageContents())if(repairItem(item))fixed++;
+                    for(ItemStack item:p.getInventory().getArmorContents())if(repairItem(item))fixed++;
+                    if(repairItem(p.getInventory().getItemInOffHand()))fixed++;
+                    p.sendMessage(col("&aПочинено предметов: &f"+fixed));
+                }else if(repairItem(p.getInventory().getItemInMainHand()))p.sendMessage(col("&aПредмет в руке починен."));
+                else p.sendMessage(col("&cВ руке нет повреждённого ремонтируемого предмета."));
+            }
+            case "tg" -> {
+                ItemStack book=new ItemStack(Material.WRITTEN_BOOK);
+                BookMeta meta=(BookMeta)book.getItemMeta();
+                meta.setTitle("RulexSMP — Telegram");meta.setAuthor("RulexSMP");
+                meta.addPages(Component.text("RULEXSMP • TELEGRAM\n\n")
+                    .append(Component.text("Наш Telegram-канал: @rulexsmp\n",net.kyori.adventure.text.format.NamedTextColor.AQUA))
+                    .append(Component.text("Нажми сюда, чтобы открыть канал.",net.kyori.adventure.text.format.NamedTextColor.GREEN)
+                    .clickEvent(ClickEvent.openUrl("https://t.me/rulexsmp"))));
+                book.setItemMeta(meta);p.openBook(book);
+            }
             case "ah" -> {
                 if (auctionSystem != null) auctionSystem.handleCommand(p, args);
                 else p.sendMessage(col("&cАукцион временно недоступен. Проверь консоль сервера."));
@@ -562,6 +603,34 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             case "upgrader" -> openUpgrader(p);
         }return true;
     }
+
+    private boolean repairItem(ItemStack item){
+        if(item==null||item.getType().isAir()||!(item.getItemMeta() instanceof Damageable damageable))return false;
+        if(damageable.getDamage()<=0)return false;
+        damageable.setDamage(0);item.setItemMeta((ItemMeta)damageable);return true;
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
+    public void onOwnerCoinsCommand(PlayerCommandPreprocessEvent event){
+        String[] parts=event.getMessage().trim().split("\\s+");
+        if(parts.length<2||!parts[0].equalsIgnoreCase("/give")||!parts[1].equalsIgnoreCase("coins"))return;
+        event.setCancelled(true);
+        Player p=event.getPlayer();
+        if(privilegeSystem==null||!privilegeSystem.id(p.getUniqueId()).equalsIgnoreCase("owner")){
+            p.sendMessage(col("&cКоманда доступна только Owner."));return;
+        }
+        if(parts.length!=4){p.sendMessage(col("&e/give coins <ник> <количество>"));return;}
+        OfflinePlayer target=Bukkit.getOfflinePlayer(parts[2]);
+        if(!target.isOnline()&&!target.hasPlayedBefore()){p.sendMessage(col("&cИгрок не найден."));return;}
+        try{
+            long amount=Long.parseLong(parts[3]);
+            if(amount<=0)throw new NumberFormatException();
+            setBalance(target.getUniqueId(),balance(target.getUniqueId())+amount);
+            p.sendMessage(col("&aВыдано &f"+amount+" coins &aигроку &f"+parts[2]+"."));
+            if(target.isOnline())target.getPlayer().sendMessage(col("&aТебе начислено &f"+amount+" coins&a."));
+        }catch(NumberFormatException ex){p.sendMessage(col("&cКоличество должно быть положительным целым числом."));}
+    }
+
     private void openQuests(Player p){
         List<String> keys=new ArrayList<>(questKeys());int pages=Math.max(1,(keys.size()+15)/16);
         int page=Math.max(0,Math.min(questPages.getOrDefault(p.getUniqueId(),0),pages-1));questPages.put(p.getUniqueId(),page);
