@@ -93,7 +93,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         duelSystem.register();
         itemCooldownSystem = new ItemCooldownSystem(this);
         itemCooldownSystem.register();
-        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader","cases","spawn","ah","clan","kit","grant","customitem","custompotion","setwarp","warp","fix","tg")) {
+        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader","cases","spawn","ah","clan","kit","grant","customitem","custompotion","setwarp","warp","fix","tg","killer","ec")) {
             PluginCommand c=getCommand(cmd); if(c!=null)c.setExecutor(this);
         }
         kitSystem = new KitSystem(this);
