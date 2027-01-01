@@ -140,7 +140,7 @@ final class KitSystem implements CommandExecutor, Listener {
         }
         if(title.startsWith(EDIT_PREFIX)){
             if(!owner(p)||!editing.containsKey(p.getUniqueId())){e.setCancelled(true);return;}
-            if(e.getRawSlot() >= 45) { e.setCancelled(true); return; }
+            if(e.getRawSlot() >= 45 && e.getRawSlot() < 54) { e.setCancelled(true); return; }
             if(e.isShiftClick() && e.getClickedInventory() == e.getView().getBottomInventory()) { e.setCancelled(true); return; }
         }
     }
@@ -148,7 +148,7 @@ final class KitSystem implements CommandExecutor, Listener {
         if(!(e.getWhoClicked() instanceof Player p))return;
         String title=e.getView().getTitle();
         if(title.startsWith(VIEW_PREFIX))e.setCancelled(true);
-        if(title.startsWith(EDIT_PREFIX) && (!owner(p) || e.getRawSlots().stream().anyMatch(slot -> slot >= 45))) e.setCancelled(true);
+        if(title.startsWith(EDIT_PREFIX) && (!owner(p) || e.getRawSlots().stream().anyMatch(slot -> slot >= 45 && slot < 54))) e.setCancelled(true);
     }
     @EventHandler public void close(InventoryCloseEvent e){
         if(!(e.getPlayer() instanceof Player p))return;String title=e.getView().getTitle();
