@@ -209,7 +209,17 @@ final class ClaimSystem implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onFluidFlow(BlockFromToEvent event) {
-        if (isInsideClaim(event.getBlock()) || isInsideClaim(event.getToBlock())) event.setCancelled(true);
+        Claim sourceClaim = at(event.getBlock().getWorld().getName(),
+                event.getBlock().getX(), event.getBlock().getY(), event.getBlock().getZ());
+        Claim destinationClaim = at(event.getToBlock().getWorld().getName(),
+                event.getToBlock().getX(), event.getToBlock().getY(), event.getToBlock().getZ());
+
+        // Fluids may flow normally inside one claim, but cannot cross a claim boundary.
+        if (sourceClaim != null || destinationClaim != null) {
+            if (sourceClaim == null || destinationClaim == null || sourceClaim.id != destinationClaim.id) {
+                event.setCancelled(true);
+            }
+        }
     }
 
     private boolean isInsideClaim(Block block) {
