@@ -50,6 +50,8 @@ commands:
   rank:
     description: Grant a RulexSMP rank from console or as an operator
     permission: rulexsmp.admin
+  ivent:
+    description: Open Owner event manager
   buyer:
     description: Open the RulexSMP buyer
   kit:
