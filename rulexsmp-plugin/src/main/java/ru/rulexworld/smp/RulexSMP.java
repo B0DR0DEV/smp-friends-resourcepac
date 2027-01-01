@@ -69,6 +69,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     DuelSystem duelSystem;
     ItemCooldownSystem itemCooldownSystem;
     KitSystem kitSystem;
+    BuyerSystem buyerSystem;
+    SafeZoneProtection safeZoneProtection;
     CustomItemSystem customItemSystem;
     private boolean newYearCelebrated = false;
     private boolean spawnInviteSent = false;
@@ -95,6 +97,11 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         if (getCommand("kit") != null) getCommand("kit").setExecutor(kitSystem);
         if (getCommand("free") != null) getCommand("free").setExecutor(kitSystem);
         getServer().getPluginManager().registerEvents(kitSystem, this);
+        buyerSystem = new BuyerSystem(this);
+        if (getCommand("buyer") != null) getCommand("buyer").setExecutor(buyerSystem);
+        getServer().getPluginManager().registerEvents(buyerSystem, this);
+        safeZoneProtection = new SafeZoneProtection(this);
+        getServer().getPluginManager().registerEvents(safeZoneProtection, this);
         customItemSystem = new CustomItemSystem(this);
         if (getCommand("customitem") != null) getCommand("customitem").setExecutor(customItemSystem);
         if (getCommand("custompotion") != null) getCommand("custompotion").setExecutor(customItemSystem);
@@ -564,6 +571,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         }
         if(c.equals("clan")){if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}if(clanSystem!=null)clanSystem.handle(p,args);else p.sendMessage(col("&cСистема кланов временно недоступна."));return true;}
         if(c.equals("cases")){if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}caseSystem.openCases(p);return true;}
+        if(c.equals("buyer")){if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}if(buyerSystem!=null)buyerSystem.onCommand(sender,command,label,args);return true;}
         if(c.equals("snowmannear")){if(!(sender instanceof Player p)){sender.sendMessage("Команда доступна игроку.");return true;}showNearestSnowman(p);return true;}
         if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}
         switch(c){
