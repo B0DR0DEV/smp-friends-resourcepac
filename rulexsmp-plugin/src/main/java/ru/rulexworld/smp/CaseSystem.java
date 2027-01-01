@@ -164,15 +164,69 @@ final class CaseSystem implements Listener {
         startSpin(player, type);
     }
 
+    private record RewardChoice(Material material, String display, String payload) {}
+
+    private RewardChoice chooseReward(String type) {
+        Random random = new Random();
+        if (type.equals("coins")) {
+            int min = Math.max(1, plugin.getConfig().getInt("cases.coins.min", 100));
+            int max = Math.max(min, plugin.getConfig().getInt("cases.coins.max", 1200));
+            long amount = min + random.nextInt(max - min + 1);
+            return new RewardChoice(Material.GOLD_INGOT, amount + " coins", Long.toString(amount));
+        }
+        if (type.equals("privileges")) {
+            List<String> ids = plugin.privilegeSystem == null ? List.of() : plugin.privilegeSystem.rewardIds();
+            if (ids.isEmpty()) return new RewardChoice(Material.BARRIER, "Награды не настроены", "");
+            String id = ids.get(random.nextInt(ids.size()));
+            return new RewardChoice(Material.NETHER_STAR, "Привилегия: " + id, id);
+        }
+        List<String> rewards = plugin.getConfig().getStringList(type.equals("kits") ? "cases.kits.rewards" : "cases.donate.rewards");
+        if (rewards.isEmpty()) return new RewardChoice(Material.BARRIER, "Награды не настроены", "");
+        String raw = rewards.get(random.nextInt(rewards.size()));
+        String[] parts = raw.split(":");
+        Material material = parts.length > 0 ? Material.matchMaterial(parts[0].trim()) : null;
+        int amount = 1;
+        if (parts.length > 1) try { amount = Math.max(1, Math.min(64, Integer.parseInt(parts[1].trim()))); } catch (NumberFormatException ignored) {}
+        if (material == null || !material.isItem() || material.isAir()) return new RewardChoice(Material.BARRIER, "Ошибка настройки награды", "");
+        return new RewardChoice(material, amount + "x " + prettyMaterial(material), raw);
+    }
+
+    private String grantChoice(Player player, String type, RewardChoice choice) {
+        if (choice.payload().isEmpty()) return choice.display();
+        if (type.equals("coins")) {
+            long amount = Long.parseLong(choice.payload());
+            plugin.setBalance(player.getUniqueId(), plugin.balance(player.getUniqueId()) + amount);
+            return choice.display();
+        }
+        if (type.equals("privileges")) {
+            try {
+                if (plugin.privilegeSystem == null || !plugin.privilegeSystem.give(player.getUniqueId(), choice.payload()))
+                    return "Не удалось выдать привилегию — обратись к администрации.";
+                return "Новая привилегия: " + plugin.privilegeSystem.name(player.getUniqueId());
+            } catch (SQLException ex) {
+                plugin.getLogger().warning("Case privilege grant failed: " + ex.getMessage());
+                return "Не удалось сохранить привилегию — обратись к администрации.";
+            }
+        }
+        String[] parts = choice.payload().split(":");
+        int amount = 1;
+        if (parts.length > 1) try { amount = Math.max(1, Math.min(64, Integer.parseInt(parts[1].trim()))); } catch (NumberFormatException ignored) {}
+        ItemStack prize = new ItemStack(choice.material(), amount);
+        Map<Integer, ItemStack> overflow = player.getInventory().addItem(prize);
+        overflow.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
+        return choice.display();
+    }
+
     private void startSpin(Player player, String type) {
         String title = plugin.col("&0✦ RULEX SMP &8/ &bПРОКРУТКА КЕЙСА");
         Inventory spin = Bukkit.createInventory(null, 27, title);
         for (int i = 0; i < 27; i++) spin.setItem(i, item(Material.BLACK_STAINED_GLASS_PANE, " "));
         int[] slots = {10, 11, 12, 13, 14, 15, 16};
         Material[] pool = previewMaterials(type);
+        RewardChoice chosen = chooseReward(type);
         player.openInventory(spin);
         player.playSound(player.getLocation(), Sound.BLOCK_CHEST_OPEN, 1f, 1.1f);
-        final int[] step = {0};
+        final int[] ticks = {0};
         final int[] next = {0};
         final Random random = new Random();
         BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
@@ -181,23 +235,23 @@ final class CaseSystem implements Listener {
                 if (running != null) running.cancel();
                 return;
             }
-            step[0]++;
-            if (step[0] >= next[0]) {
+            ticks[0]++;
+            if (ticks[0] >= next[0]) {
                 for (int slot : slots) {
                     Material material = pool[random.nextInt(pool.length)];
                     spin.setItem(slot, item(material, "&e✦ " + prettyMaterial(material)));
                 }
-                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.55f,
-                        Math.max(0.55f, 1.8f - step[0] * 0.025f));
-                next[0] = step[0] < 12 ? step[0] + 1 : step[0] < 20 ? step[0] + 2 : step[0] < 26 ? step[0] + 3 : step[0] + 5;
+                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f,
+                        Math.max(0.55f, 1.8f - ticks[0] * 0.025f));
+                next[0] = ticks[0] < 12 ? ticks[0] + 1 : ticks[0] < 22 ? ticks[0] + 2 : ticks[0] < 34 ? ticks[0] + 4 : ticks[0] + 7;
             }
-            if (step[0] >= 34) {
+            if (ticks[0] >= 43) {
                 BukkitTask running = activeSpins.remove(player.getUniqueId());
                 if (running != null) running.cancel();
-                String result = reward(player, type);
+                String result = grantChoice(player, type, chosen);
                 for (int slot : slots) spin.setItem(slot, item(Material.LIGHT_BLUE_STAINED_GLASS_PANE, "&b✦"));
-                spin.setItem(13, item(Material.NETHER_STAR, "&a&lНАГРАДА ПОЛУЧЕНА",
-                        "&7Кейс: &f" + name(type), "&a" + result, "&8Предметы уже выданы."));
+                spin.setItem(13, item(chosen.material(), "&a&l" + chosen.display(),
+                        "&7Кейс: &f" + name(type), "&aНаграда выдана!", "&8Именно этот предмет выпал."));
                 player.sendMessage(plugin.col("&b&lRULEX CASES &8» &fКейс открыт: &b" + name(type)));
                 player.sendMessage(plugin.col("&aНаграда: &f" + result));
                 player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1.2f);
