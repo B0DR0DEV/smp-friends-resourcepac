@@ -59,16 +59,16 @@ final class PrivilegeSystem implements Listener {
         String rank=id(player.getUniqueId());
         String prefix=prefix(player.getUniqueId());
         if(rank.equalsIgnoreCase("admin")||rank.equalsIgnoreCase("owner"))
-            player.setPlayerListName(ChatColor.RED+"["+rank.toUpperCase(Locale.ROOT)+"] "+player.getName());
-        else player.setPlayerListName(prefix+player.getName());
+            player.setPlayerListName(ChatColor.RED+"["+rank.toUpperCase(Locale.ROOT)+"] "+ChatColor.RED+player.getName());
+        else player.setPlayerListName(prefix+ChatColor.RESET+player.getName());
     }
     @EventHandler public void onJoin(org.bukkit.event.player.PlayerJoinEvent event){
         Bukkit.getScheduler().runTask(plugin,()->{if(event.getPlayer().isOnline())refreshPlayerListName(event.getPlayer());});
     }
-    @EventHandler public void onChat(AsyncChatEvent event){
+    @EventHandler(priority=org.bukkit.event.EventPriority.HIGHEST) public void onChat(AsyncChatEvent event){
         String rank=id(event.getPlayer().getUniqueId());
         if(rank.equalsIgnoreCase("admin")||rank.equalsIgnoreCase("owner")){
-            Component tag=LegacyComponentSerializer.legacyAmpersand().deserialize("&c["+rank.toUpperCase(Locale.ROOT)+"] ");
+            Component tag=Component.text("["+rank.toUpperCase(Locale.ROOT)+"] ",NamedTextColor.RED);
             event.renderer((source,displayName,message,viewer)->tag.append(Component.text(source.getName()+": ",NamedTextColor.RED)).append(message.color(NamedTextColor.RED)));
         }
     }
