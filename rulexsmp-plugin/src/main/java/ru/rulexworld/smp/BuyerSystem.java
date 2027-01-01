@@ -78,6 +78,7 @@ final class BuyerSystem implements CommandExecutor, Listener {
                 lore.add(plugin.col("&8━━━━━━━━━━━━"));
                 lore.add(plugin.col("&7Скупщик платит: &6" + price + " coins &7/ шт."));
                 lore.add(plugin.col("&aНажми — продать все подходящие."));
+                if (owner(p)) lore.add(plugin.col("&8ID: &7" + id));
                 lore.add(plugin.col("&0buyer:" + id));
                 meta.setLore(lore); display.setItemMeta(meta); inv.setItem(slot++, display);
                 if (slot % 9 == 8) slot += 2;
