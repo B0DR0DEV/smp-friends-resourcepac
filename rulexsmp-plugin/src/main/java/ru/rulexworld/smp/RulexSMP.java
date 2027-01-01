@@ -51,6 +51,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private final Map<UUID,String> shopCategories = new ConcurrentHashMap<>();
     private final Map<UUID,Integer> questPages = new ConcurrentHashMap<>();
     private final Map<UUID,Material> pendingShopPrice = new ConcurrentHashMap<>();
+    private final Map<UUID,BukkitTask> snowmanTrackers = new ConcurrentHashMap<>();
     private final String[] categories = {"blocks","ores","armor","weapons","tools","food","mob_drops","misc","claims"};
     private BukkitTask sidebarTask;
     private BukkitTask holidayTask;
@@ -130,6 +131,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         if(announcementTask!=null)announcementTask.cancel();
         if(winterFireworkTask!=null)winterFireworkTask.cancel();
         if(winterSnowmen!=null)winterSnowmen.stop();
+        snowmanTrackers.values().forEach(BukkitTask::cancel);snowmanTrackers.clear();
         if(caseSystem!=null)caseSystem.stop();
         if(claimSystem!=null)claimSystem.close();
         if(db!=null)try{db.close();}catch(SQLException ignored){}
@@ -787,26 +789,28 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         });
     }
 
-    private void showNearestSnowman(Player player){
+    private Location nearestSnowman(Player player){
         List<String> locations=getConfig().getStringList("snowmen.spawned");
         Location nearest=null;double best=Double.MAX_VALUE;
-        for(String raw:locations){
-            String[] part=raw.split(",");
+        for(String raw:locations){String[] part=raw.split(",");
             if(part.length<4||!part[0].equalsIgnoreCase(player.getWorld().getName()))continue;
-            try{
-                Location at=new Location(player.getWorld(),Double.parseDouble(part[1])+0.5,Double.parseDouble(part[2])+1,Double.parseDouble(part[3])+0.5);
-                double distance=player.getLocation().distanceSquared(at);
-                if(distance<best){best=distance;nearest=at;}
-            }catch(NumberFormatException ignored){}
-        }
-        if(nearest==null){player.sendMessage(col("&cВ этом мире не найдено снеговиков."));return;}
-        double distance=Math.sqrt(best);
-        Vector direction=nearest.toVector().subtract(player.getLocation().toVector()).setY(0).normalize();
-        double angle=Math.toDegrees(Math.atan2(-direction.getX(),direction.getZ()));
-        String[] compass={"Юг","Юго-запад","Запад","Северо-запад","Север","Северо-восток","Восток","Юго-восток"};
-        int index=Math.floorMod((int)Math.round(angle/45.0),8);
-        player.sendMessage(col("&b❄ Ближайший снеговик: &f"+Math.round(distance)+" блоков &7("+compass[index]+")"));
-        player.sendMessage(col("&7Координаты: &f"+nearest.getBlockX()+", "+nearest.getBlockY()+", "+nearest.getBlockZ()));
+            try{Location at=new Location(player.getWorld(),Double.parseDouble(part[1])+0.5,Double.parseDouble(part[2])+1,Double.parseDouble(part[3])+0.5);double d=player.getLocation().distanceSquared(at);if(d<best){best=d;nearest=at;}}catch(NumberFormatException ignored){}
+        }return nearest;
+    }
+    private void showNearestSnowman(Player player){
+        UUID id=player.getUniqueId();BukkitTask old=snowmanTrackers.remove(id);
+        if(old!=null){old.cancel();player.sendActionBar(Component.text(""));player.sendMessage(col("&7Указатель выключен."));return;}
+        if(nearestSnowman(player)==null){player.sendMessage(col("&cВ этом мире не найдено снеговиков."));return;}
+        player.sendMessage(col("&b❄ Указатель включён. Повтори &f/snowmannear &bдля отключения."));
+        BukkitTask task=Bukkit.getScheduler().runTaskTimer(this,()->{
+            if(!player.isOnline()){BukkitTask t=snowmanTrackers.remove(id);if(t!=null)t.cancel();return;}
+            Location target=nearestSnowman(player);if(target==null){player.sendActionBar(Component.text("❄ Снеговик не найден"));BukkitTask t=snowmanTrackers.remove(id);if(t!=null)t.cancel();return;}
+            Vector d=target.toVector().subtract(player.getLocation().toVector()).setY(0);double distance=d.length();
+            if(distance<1.5){player.sendActionBar(Component.text("❄ Снеговик совсем рядом!"));return;}
+            double yaw=Math.toDegrees(Math.atan2(-d.getX(),d.getZ()));double relative=(yaw-player.getLocation().getYaw()+360.0)%360.0;
+            String[] arrows={"⬆","⬈","➡","⬊","⬇","⬋","⬅","⬉"};int index=Math.floorMod((int)Math.round(relative/45.0),8);
+            player.sendActionBar(Component.text("❄ "+arrows[index]+"  СНЕГОВИК  •  "+Math.round(distance)+" блоков"));
+        },0L,2L);snowmanTrackers.put(id,task);
     }
 
     @EventHandler public void onClick(InventoryClickEvent e){
