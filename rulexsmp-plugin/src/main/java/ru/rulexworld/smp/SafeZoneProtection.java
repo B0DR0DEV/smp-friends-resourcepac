@@ -23,7 +23,7 @@ final class SafeZoneProtection implements Listener {
         plugin.getConfig().options().copyDefaults(true);
         plugin.saveConfig();
     }
-    private boolean inside(Location loc) {
+    private boolean staff(Player p) { return p.isOp() || (plugin.privilegeSystem != null && (plugin.privilegeSystem.id(p.getUniqueId()).equalsIgnoreCase("owner") || plugin.privilegeSystem.id(p.getUniqueId()).equalsIgnoreCase("moderator") || plugin.privilegeSystem.id(p.getUniqueId()).equalsIgnoreCase("mod"))); }\n    private boolean inside(Location loc) {
         if (loc == null || loc.getWorld() == null || !plugin.getConfig().getBoolean("safezone.enabled", true)) return false;
         if (!loc.getWorld().getName().equalsIgnoreCase(plugin.getConfig().getString("safezone.world", "world"))) return false;
         double x=loc.getX(), y=loc.getY(), z=loc.getZ();
@@ -32,11 +32,11 @@ final class SafeZoneProtection implements Listener {
             && z>=plugin.getConfig().getDouble("safezone.min-z",-984) && z<=plugin.getConfig().getDouble("safezone.max-z",-767);
     }
     @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
-    public void blockBreak(BlockBreakEvent e) { if (inside(e.getBlock().getLocation())) { e.setCancelled(true); e.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text("§cЗдесь нельзя ломать блоки.")); } }
+    public void blockBreak(BlockBreakEvent e) { if (inside(e.getBlock().getLocation()) && !staff(e.getPlayer())) { e.setCancelled(true); e.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text("§cЗдесь нельзя ломать блоки.")); } }
     @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
     public void blockPlace(BlockPlaceEvent e) { if (inside(e.getBlock().getLocation())) { e.setCancelled(true); e.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text("§cЗдесь нельзя ставить блоки.")); } }
     @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
-    public void bucket(PlayerBucketEmptyEvent e) { if (inside(e.getBlock().getLocation())) e.setCancelled(true); }
+    public void bucket(PlayerBucketEmptyEvent e) { if (inside(e.getBlock().getLocation()) && !(e.getPlayer() != null && staff(e.getPlayer()))) e.setCancelled(true); }
     @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
     public void bucketFill(PlayerBucketFillEvent e) { if (inside(e.getBlock().getLocation())) e.setCancelled(true); }
     @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
