@@ -5,6 +5,7 @@ on:
       - 'SMP_Friends_Resource_Pack.zip'
       - 'rulexsmp-plugin/**'
       - '.github/workflows/rulexsmp-build.yml'
+      - '.github/workflows/rulexsmp-build.yml'
   workflow_dispatch:
 permissions:
   contents: write
