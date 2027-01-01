@@ -58,6 +58,8 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     private BukkitTask announcementTask;
     private BukkitTask winterFireworkTask;
     private final List<TextDisplay> countdownClocks = new ArrayList<>();
+    private final List<TextDisplay> coinHolograms = new ArrayList<>();
+    private BukkitTask coinHologramTask;
     private WinterSnowmen winterSnowmen;
     CaseSystem caseSystem;
     ClaimSystem claimSystem;
@@ -116,6 +118,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         startAnnouncements();
         startWinterFireworks();
         loadCountdownClocks();
+        loadCoinHolograms();
         caseSystem = new CaseSystem(this);
         caseSystem.start();
         try { claimSystem = new ClaimSystem(this); getServer().getPluginManager().registerEvents(claimSystem, this); }
@@ -141,6 +144,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         if(holidayTask!=null)holidayTask.cancel();
         if(announcementTask!=null)announcementTask.cancel();
         if(winterFireworkTask!=null)winterFireworkTask.cancel();
+        if(coinHologramTask!=null)coinHologramTask.cancel();
         if(winterSnowmen!=null)winterSnowmen.stop();
         snowmanTrackers.values().forEach(BukkitTask::cancel);snowmanTrackers.clear();
         if(caseSystem!=null)caseSystem.stop();
@@ -402,6 +406,29 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         saveConfig();
     }
 
+    private void loadCoinHolograms(){
+        for(World world:Bukkit.getWorlds())for(Entity entity:new ArrayList<>(world.getEntities()))if(entity instanceof TextDisplay display&&display.getScoreboardTags().contains("rulexsmp_coin_leaderboard"))display.remove();
+        coinHolograms.clear();
+        for(String raw:getConfig().getStringList("leaderboard.coin-holograms")){
+            String[] parts=raw.split(",");if(parts.length!=4)continue;World world=Bukkit.getWorld(parts[0]);if(world==null)continue;
+            try{spawnCoinHologram(new Location(world,Double.parseDouble(parts[1]),Double.parseDouble(parts[2]),Double.parseDouble(parts[3])));}catch(NumberFormatException ignored){}
+        }
+        if(coinHologramTask!=null)coinHologramTask.cancel();
+        coinHologramTask=Bukkit.getScheduler().runTaskTimer(this,()->refreshCoinHolograms(),40L,100L);
+    }
+    private void spawnCoinHologram(Location location){
+        TextDisplay display=(TextDisplay)location.getWorld().spawnEntity(location,EntityType.TEXT_DISPLAY);display.addScoreboardTag("rulexsmp_coin_leaderboard");display.setPersistent(true);display.setGravity(false);display.setBillboard(Display.Billboard.CENTER);display.setSeeThrough(true);display.setShadowed(true);display.setAlignment(TextDisplay.TextAlignment.CENTER);coinHolograms.add(display);refreshCoinHolograms();
+    }
+    private void refreshCoinHolograms(){
+        List<Map.Entry<UUID,Long>> list=new ArrayList<>(balances.entrySet());
+        list.removeIf(entry->privilegeSystem!=null&&privilegeSystem.id(entry.getKey()).equalsIgnoreCase("owner"));
+        list.sort(Map.Entry.<UUID,Long>comparingByValue().reversed());
+        StringBuilder out=new StringBuilder("§b§lRULEXSMP §8| §6ТОП МОНЕТ\n§7──────────────\n");
+        if(list.isEmpty())out.append("§7Пока нет игроков");
+        else for(int i=0;i<Math.min(10,list.size());i++){OfflinePlayer op=Bukkit.getOfflinePlayer(list.get(i).getKey());out.append("§e").append(i+1).append(". §f").append(op.getName()==null?"Игрок":op.getName()).append(" §8— §a").append(list.get(i).getValue()).append(" coins");if(i<Math.min(10,list.size())-1)out.append('\n');}
+        for(TextDisplay display:new ArrayList<>(coinHolograms))if(display!=null&&display.isValid())display.text(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize(out.toString()));
+    }
+
     private void updateSidebar(Player p){
         Scoreboard board=Bukkit.getScoreboardManager().getNewScoreboard();
         Objective obj=board.registerNewObjective("rulex","dummy",col("&b&lRULEX &f&lSMP"));obj.setDisplaySlot(DisplaySlot.SIDEBAR);
@@ -439,11 +466,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     }
 
     private void loadCountdownClocks(){
-        for(World world:Bukkit.getWorlds()){
-            for(Entity entity:world.getEntities()){
-                if(entity.getScoreboardTags().contains("rulexsmp_countdown_clock"))entity.remove();
-            }
-        }
+        removeCountdownDisplays();
         countdownClocks.clear();
         for(String raw:getConfig().getStringList("holiday.clocks")){
             String[] parts=raw.split(",");
@@ -454,6 +477,17 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
                 Location location=new Location(world,Double.parseDouble(parts[1]),Double.parseDouble(parts[2]),Double.parseDouble(parts[3]));
                 spawnCountdownClock(location);
             }catch(NumberFormatException ex){getLogger().warning("Invalid holiday clock location: "+raw);}
+        }
+    }
+
+    private void removeCountdownDisplays(){
+        for(World world:Bukkit.getWorlds()){
+            for(Entity entity:new ArrayList<>(world.getEntities())){
+                if(entity instanceof TextDisplay display){
+                    String plain=net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(display.text());
+                    if(display.getScoreboardTags().contains("rulexsmp_countdown_clock") || plain.contains("До Нового года") || plain.contains("С НАСТУПИВШИМ НОВЫМ")) display.remove();
+                }
+            }
         }
     }
 
@@ -862,11 +896,26 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
                 spawnCountdownClock(at);
                 p.sendMessage(col("&aЧасы обратного отсчёта установлены в этой точке."));
             }else if(a[1].equalsIgnoreCase("remove")){
-                for(TextDisplay display:new ArrayList<>(countdownClocks))if(display!=null&&display.isValid())display.remove();
+                removeCountdownDisplays();
                 countdownClocks.clear();getConfig().set("holiday.clocks",new ArrayList<String>());saveConfig();
                 p.sendMessage(col("&aВсе часы обратного отсчёта удалены."));
             }else p.sendMessage(col("&cИспользуй create или remove."));
             return true;
+        }
+        if(a[0].equalsIgnoreCase("hologram")){
+            if(a.length<2){p.sendMessage(col("&e/rulesmp hologram create coins | remove"));return true;}
+            if(a[1].equalsIgnoreCase("create") && a.length>=3 && a[2].equalsIgnoreCase("coins")){
+                Location at=p.getLocation().clone().add(0,2.2,0);
+                List<String> locations=new ArrayList<>(getConfig().getStringList("leaderboard.coin-holograms"));
+                locations.add(at.getWorld().getName()+","+at.getX()+","+at.getY()+","+at.getZ());
+                getConfig().set("leaderboard.coin-holograms",locations);saveConfig();
+                spawnCoinHologram(at);p.sendMessage(col("&aГолограмма топа монет установлена."));return true;
+            }
+            if(a[1].equalsIgnoreCase("remove")){
+                for(World world:Bukkit.getWorlds())for(Entity entity:new ArrayList<>(world.getEntities()))if(entity instanceof TextDisplay display&&display.getScoreboardTags().contains("rulexsmp_coin_leaderboard"))display.remove();
+                coinHolograms.clear();getConfig().set("leaderboard.coin-holograms",new ArrayList<String>());saveConfig();p.sendMessage(col("&aГолограммы топа монет удалены."));return true;
+            }
+            p.sendMessage(col("&e/rulesmp hologram create coins | remove"));return true;
         }
         if(a[0].equalsIgnoreCase("privilege")){
             if(privilegeSystem==null){p.sendMessage(col("&cСистема привилегий недоступна."));return true;}
