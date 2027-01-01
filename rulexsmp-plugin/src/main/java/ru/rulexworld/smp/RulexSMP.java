@@ -309,6 +309,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             st.executeUpdate("CREATE TABLE IF NOT EXISTS players(uuid TEXT PRIMARY KEY, coins INTEGER NOT NULL DEFAULT 0)");
             st.executeUpdate("CREATE TABLE IF NOT EXISTS quest_progress(uuid TEXT NOT NULL, quest TEXT NOT NULL, amount INTEGER NOT NULL DEFAULT 0, claimed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(uuid,quest))");
             st.executeUpdate("CREATE TABLE IF NOT EXISTS first_joins(uuid TEXT PRIMARY KEY, joined_at INTEGER NOT NULL)");
+            st.executeUpdate("CREATE TABLE IF NOT EXISTS killer_contracts(id INTEGER PRIMARY KEY AUTOINCREMENT, requester_uuid TEXT NOT NULL, requester_name TEXT NOT NULL, target_uuid TEXT NOT NULL, target_name TEXT NOT NULL, reward INTEGER NOT NULL)");
         }
     }
     private void loadPlayers() throws SQLException {
@@ -599,6 +600,26 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             catch(SQLException ex){sender.sendMessage(col("&cОшибка сохранения привилегии."));}
             return true;
         }
+        if(c.equals("killer")){
+            if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}
+            if(args.length!=2){p.sendMessage(col("&eИспользование: /killer <ник> <сумма>"));return true;}
+            Player target=Bukkit.getPlayerExact(args[0]);
+            if(target==null){p.sendMessage(col("&cЦель должна быть онлайн, чтобы оформить заказ."));return true;}
+            if(target.getUniqueId().equals(p.getUniqueId())){p.sendMessage(col("&cНельзя выбрать самого себя."));return true;}
+            long reward;
+            try{reward=Long.parseLong(args[1]);if(reward<=0||reward>1_000_000_000L)throw new NumberFormatException();}
+            catch(NumberFormatException ex){p.sendMessage(col("&cУкажи сумму от 1 до 1 000 000 000 coins."));return true;}
+            if(balance(p.getUniqueId())<reward){p.sendMessage(col("&cНедостаточно coins. Твой баланс: "+balance(p.getUniqueId())));return true;}
+            synchronized(db){
+                try(PreparedStatement ps=db.prepareStatement("INSERT INTO killer_contracts(requester_uuid,requester_name,target_uuid,target_name,reward) VALUES(?,?,?,?,?)")){
+                    ps.setString(1,p.getUniqueId().toString());ps.setString(2,p.getName());ps.setString(3,target.getUniqueId().toString());ps.setString(4,target.getName());ps.setLong(5,reward);ps.executeUpdate();
+                    setBalance(p.getUniqueId(),balance(p.getUniqueId())-reward);
+                }catch(SQLException ex){getLogger().warning("Could not create killer contract: "+ex.getMessage());p.sendMessage(col("&cНе удалось создать заказ. Деньги не списаны."));return true;}
+            }
+            Bukkit.broadcastMessage(col("&c☠ &fИгрок &e"+p.getName()+" &fзаказал устранение игрока &e"+target.getName()+" &fза &6"+reward+" coins&f!"));
+            p.sendMessage(col("&aЗаказ создан. Награда зарезервирована до убийства цели."));
+            return true;
+        }
         if(c.equals("rank")){
             if(!sender.hasPermission("rulexsmp.admin")){sender.sendMessage(col("&cНет прав."));return true;}
             if(args.length!=2){sender.sendMessage(col("&e/rank <ник> <id_ранга>"));return true;}
@@ -616,6 +637,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         if(c.equals("snowmannear")){if(!(sender instanceof Player p)){sender.sendMessage("Команда доступна игроку.");return true;}showNearestSnowman(p);return true;}
         if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}
         switch(c){
+            case "ec" -> p.openInventory(p.getEnderChest());
             case "spawn" -> {
                 World spawnWorld = Bukkit.getWorld(getConfig().getString("settings.spawn-world", "world"));
                 if (spawnWorld == null) spawnWorld = Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().get(0);
@@ -998,6 +1020,34 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     @EventHandler public void onCraft(CraftItemEvent e){if(!(e.getWhoClicked() instanceof Player p))return;String mat=e.getRecipe().getResult().getType().name();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("craft".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(mat))addProgress(p.getUniqueId(),q,e.isShiftClick()?(e.getCurrentItem()==null?1:e.getCurrentItem().getAmount()):1);}}
     @EventHandler public void onFish(PlayerFishEvent e){if(e.getState()!=PlayerFishEvent.State.CAUGHT_FISH||!(e.getCaught() instanceof Item item))return;String mat=item.getItemStack().getType().name();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("fish".equalsIgnoreCase(s.getString("type"))&&s.getString("material","").equalsIgnoreCase(mat))addProgress(e.getPlayer().getUniqueId(),q,item.getItemStack().getAmount());}}
     @EventHandler public void onPlayerKill(PlayerDeathEvent e){Player killer=e.getEntity().getKiller();if(killer==null)return;for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("player_kill".equalsIgnoreCase(s.getString("type")))addProgress(killer.getUniqueId(),q,1);}}
+    @EventHandler public void onKillerContract(PlayerDeathEvent e){
+        Player killer=e.getEntity().getKiller();
+        if(killer==null||killer.getUniqueId().equals(e.getEntity().getUniqueId()))return;
+        List<String> completed=new ArrayList<>();
+        synchronized(db){
+            try(PreparedStatement ps=db.prepareStatement("SELECT id,requester_uuid,requester_name,target_name,reward FROM killer_contracts WHERE target_uuid=?")){
+                ps.setString(1,e.getEntity().getUniqueId().toString());
+                try(ResultSet rs=ps.executeQuery()){
+                    while(rs.next()){
+                        long id=rs.getLong("id"),reward=rs.getLong("reward");
+                        UUID requester=UUID.fromString(rs.getString("requester_uuid"));
+                        setBalance(killer.getUniqueId(),balance(killer.getUniqueId())+reward);
+                        completed.add(id+"|"+rs.getString("requester_name")+"|"+rs.getString("target_name")+"|"+reward);
+                    }
+                }
+            }catch(SQLException ex){getLogger().warning("Could not process killer contracts: "+ex.getMessage());return;}
+            for(String row:completed){
+                try(PreparedStatement ps=db.prepareStatement("DELETE FROM killer_contracts WHERE id=?")){
+                    ps.setLong(1,Long.parseLong(row.substring(0,row.indexOf('|'))));ps.executeUpdate();
+                }catch(SQLException ex){getLogger().warning("Could not close killer contract: "+ex.getMessage());}
+            }
+        }
+        for(String row:completed){
+            String[] parts=row.split("\\|",4);
+            killer.sendMessage(col("&a☠ Ты выполнил заказ на &f"+parts[2]+"&a и получил &6"+parts[3]+" coins&a!"));
+            Bukkit.broadcastMessage(col("&6☠ &e"+killer.getName()+" &fвыполнил заказ на &e"+parts[2]+"&f и получил награду."));
+        }
+    }
     @EventHandler public void onEnchant(EnchantItemEvent e){Player p=e.getEnchanter();for(String q:questKeys()){ConfigurationSection s=getConfig().getConfigurationSection("quests."+q);if("enchant".equalsIgnoreCase(s.getString("type")))addProgress(p.getUniqueId(),q,1);}}
     void updatePlayerPresentation(Player p){updateSidebar(p);}
     @EventHandler public void onJoin(PlayerJoinEvent e){
