@@ -39,6 +39,8 @@ commands:
   tpa:
     aliases: [tpaccept, tpdeny]
     description: Request or respond to player teleportation
+  duel:
+    description: Challenge a player to a duel
   ah:
     aliases: [auc, auction]
     description: Open the player auction or list an item
