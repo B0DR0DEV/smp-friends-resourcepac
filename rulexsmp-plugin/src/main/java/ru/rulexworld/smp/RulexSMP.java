@@ -85,7 +85,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         duelSystem.register();
         itemCooldownSystem = new ItemCooldownSystem(this);
         itemCooldownSystem.register();
-        for (String cmd : List.of("balance","shop","quests","rulesmp","upgrader","cases","spawn","ah","clan","kit","customitem","custompotion","setwarp","warp","fix","tg")) {
+        for (String cmd : List.of("balance","shop","shopprice","quests","rulesmp","upgrader","cases","spawn","ah","clan","kit","grant","customitem","custompotion","setwarp","warp","fix","tg")) {
             PluginCommand c=getCommand(cmd); if(c!=null)c.setExecutor(this);
         }
         kitSystem = new KitSystem(this);
@@ -534,7 +534,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         String c=command.getName().toLowerCase(Locale.ROOT);
         if(c.equals("rulesmp")){if(!(sender instanceof Player p)||!p.hasPermission("rulexsmp.admin")){sender.sendMessage(col("&cНет прав."));return true;}if(caseSystem!=null&&caseSystem.handleAdmin(p,args))return true;return admin(p,args);}
         if(c.equals("grant")){
-            if(!sender.hasPermission("rulexsmp.admin") || !(sender instanceof Player actor && privilegeSystem!=null && privilegeSystem.id(actor.getUniqueId()).equalsIgnoreCase("owner")) && !(sender instanceof Player && sender.isOp()) && sender instanceof Player){
+            if(sender instanceof Player actor && !actor.isOp() && (privilegeSystem==null || !privilegeSystem.id(actor.getUniqueId()).equalsIgnoreCase("owner"))){
                 sender.sendMessage(col("&cКоманда доступна только Owner."));return true;
             }
             if(args.length!=2){sender.sendMessage(col("&e/grant <ник> <vip|media|tiktoker|silver|bronze|gold|owner>"));return true;}
