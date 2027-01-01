@@ -75,7 +75,9 @@ final class EventSystem implements CommandExecutor, Listener {
     @EventHandler public void drag(InventoryDragEvent e){if(!(e.getWhoClicked() instanceof Player p))return;if(e.getView().getTitle().startsWith(LOOT_PREFIX)&&!owner(p))e.setCancelled(true);}
     @EventHandler public void close(InventoryCloseEvent e){
         if(!(e.getPlayer() instanceof Player p))return;
-        String tier=editing.remove(p.getUniqueId());if(tier==null||!e.getView().getTitle().equals(LOOT_PREFIX+tier)||!owner(p))return;
+        String tier=editing.get(p.getUniqueId());
+        if(tier==null||!e.getView().getTitle().equals(LOOT_PREFIX+tier)||!owner(p))return;
+        editing.remove(p.getUniqueId());
         List<ItemStack> contents=new ArrayList<>();for(ItemStack it:e.getInventory().getContents())if(it!=null&&!it.getType().isAir())contents.add(it.clone());
         plugin.getConfig().set("events.mystery_barrel.loot."+tier,contents);plugin.saveConfig();
         p.sendMessage("§aЛут уровня «"+tier+"» сохранён: "+contents.size()+" предметов.");
