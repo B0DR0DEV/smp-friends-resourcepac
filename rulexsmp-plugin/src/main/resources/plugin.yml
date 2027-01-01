@@ -52,7 +52,11 @@ commands:
     permission: rulexsmp.admin
   kit:
     aliases: [kits]
-    description: Claim or manage privilege kits
+    description: Open privilege kits
+  free:
+    description: Claim the one-time free kit or edit it as Owner
+  snowmannear:
+    description: Find the nearest winter snowman
   customitem:
     description: Create a custom named item in hand
   custompotion:
