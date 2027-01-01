@@ -128,7 +128,7 @@ final class KitSystem implements CommandExecutor, Listener {
         if(title.equals(MENU)){
             e.setCancelled(true);ItemStack it=e.getCurrentItem();if(it==null||!it.hasItemMeta()||it.getItemMeta().getLore()==null)return;
             for(String l:it.getItemMeta().getLore())if(l.startsWith("§0kit:")){
-                String key=l.substring(5);
+                String key=l.substring(6);
                 if(e.isRightClick()){openKit(p,key,false);return;}
                 if(e.isLeftClick()){if(!key.equals("free"))claim(p,key);openMenu(p);return;}
             }return;
