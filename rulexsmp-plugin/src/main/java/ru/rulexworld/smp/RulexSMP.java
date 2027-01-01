@@ -105,9 +105,6 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         getServer().getPluginManager().registerEvents(buyerSystem, this);
         safeZoneProtection = new SafeZoneProtection(this);
         getServer().getPluginManager().registerEvents(safeZoneProtection, this);
-        eventSystem = new EventSystem(this);
-        if (getCommand("ivent") != null) getCommand("ivent").setExecutor(eventSystem);
-        getServer().getPluginManager().registerEvents(eventSystem, this);
         customItemSystem = new CustomItemSystem(this);
         if (getCommand("customitem") != null) getCommand("customitem").setExecutor(customItemSystem);
         if (getCommand("custompotion") != null) getCommand("custompotion").setExecutor(customItemSystem);
@@ -132,6 +129,11 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             Bukkit.getPluginManager().registerEvents(privilegeSystem, this);
             for (Player online : Bukkit.getOnlinePlayers()) privilegeSystem.applyNameTags(online.getScoreboard());
         } catch (SQLException ex) { getLogger().severe("Privilege system startup failed: " + ex.getMessage()); }
+        eventSystem = new EventSystem(this);
+        PluginCommand eventCommand = getCommand("ivent");
+        if (eventCommand != null) eventCommand.setExecutor(eventSystem);
+        else getLogger().severe("Command /ivent is missing from plugin.yml!");
+        getServer().getPluginManager().registerEvents(eventSystem, this);
         winterSnowmen = new WinterSnowmen(this);
         winterSnowmen.start();
         if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) new QuestPlaceholders().register();
