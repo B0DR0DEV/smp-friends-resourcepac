@@ -13,20 +13,27 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 final class ItemCooldownSystem implements Listener {
-    private final JavaPlugin plugin;
+    private final RulexSMP plugin;
     private final Map<UUID, Map<Material, Long>> ends = new ConcurrentHashMap<>();
     private final Map<UUID, BukkitTask> bars = new ConcurrentHashMap<>();
-    ItemCooldownSystem(JavaPlugin plugin) { this.plugin = plugin; }
-
+    ItemCooldownSystem(RulexSMP plugin) { this.plugin = plugin; }
     void register() { plugin.getServer().getPluginManager().registerEvents(this, plugin); }
 
+    private boolean inPvp(Player p) {
+        return plugin.duelSystem != null && plugin.duelSystem.isTagged(p);
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onPearl(PlayerInteractEvent event) {
-        if (event.getHand() != EquipmentSlot.HAND || event.getItem() == null ||
-                event.getItem().getType() != Material.ENDER_PEARL) return;
+    public void onUse(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || event.getItem() == null) return;
+        Material type = event.getItem().getType();
+        if (type != Material.ENDER_PEARL && type != Material.MACE) return;
+        if (!event.getAction().isRightClick()) return;
         Player p = event.getPlayer();
-        if (blocked(p, Material.ENDER_PEARL)) { event.setCancelled(true); return; }
-        start(p, Material.ENDER_PEARL, 20);
+        if (!inPvp(p)) return;
+        int seconds = type == Material.ENDER_PEARL ? 20 : 10;
+        if (blocked(p, type)) { event.setCancelled(true); return; }
+        start(p, type, seconds);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -36,6 +43,7 @@ final class ItemCooldownSystem implements Listener {
                 type == Material.GOLDEN_APPLE ? 10 : 0;
         if (seconds == 0) return;
         Player p = event.getPlayer();
+        if (!inPvp(p)) return;
         if (blocked(p, type)) { event.setCancelled(true); return; }
         start(p, type, seconds);
     }
@@ -51,12 +59,16 @@ final class ItemCooldownSystem implements Listener {
         ends.computeIfAbsent(p.getUniqueId(), k -> new ConcurrentHashMap<>())
                 .put(type, System.currentTimeMillis() + seconds * 1000L);
         p.setCooldown(type, seconds * 20);
-        BukkitTask old = bars.remove(p.getUniqueId());
-        if (old != null) old.cancel();
         UUID id = p.getUniqueId();
+        BukkitTask old = bars.remove(id);
+        if (old != null) old.cancel();
         BukkitTask task = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
             Player online = plugin.getServer().getPlayer(id);
-            if (online == null) return;
+            if (online == null || !inPvp(online)) {
+                BukkitTask current = bars.remove(id);
+                if (current != null) current.cancel();
+                return;
+            }
             long left = ends.getOrDefault(id, Map.of()).values().stream()
                     .mapToLong(v -> v - System.currentTimeMillis()).max().orElse(0);
             if (left <= 0) {
@@ -73,6 +85,7 @@ final class ItemCooldownSystem implements Listener {
             case ENDER_PEARL -> "Эндер-жемчуг";
             case ENCHANTED_GOLDEN_APPLE -> "Зачарованное яблоко";
             case GOLDEN_APPLE -> "Золотое яблоко";
+            case MACE -> "Булава";
             default -> type.name();
         };
     }
