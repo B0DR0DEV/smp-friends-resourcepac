@@ -22,8 +22,8 @@ jobs:
         run: mvn -B clean package
       - uses: actions/upload-artifact@v4
         with:
-          name: RulexSMP-Core-1.4.0-Winter-Update
-          path: rulexsmp-plugin/target/RulexSMP-1.4.0.jar
+          name: RulexSMP-Core-1.4.2-Winter-Update
+          path: rulexsmp-plugin/target/RulexSMP-1.4.2.jar
           if-no-files-found: error
           retention-days: 30
 
@@ -31,5 +31,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view RulexSMP-1.4.0 >/dev/null 2>&1 || gh release create RulexSMP-1.4.0 --title "RulexSMP 1.4.0 — Clans, Custom Privileges and Announcements" --notes "Paper 1.21.11 / Java 21. Includes persistent clans and invitations, configurable custom rank prefixes, first-join onboarding, expanded server announcements and privilege case rewards. Requires PlaceholderAPI and BetterHud 1.14.1+ on the server."
-          gh release upload RulexSMP-1.4.0 rulexsmp-plugin/target/RulexSMP-1.4.0.jar --clobber
+          gh release view RulexSMP-1.4.2 >/dev/null 2>&1 || gh release create RulexSMP-1.4.2 --title "RulexSMP 1.4.2 — Events, Leaderboards and Clock Fixes" --notes "Paper 1.21.11 / Java 21. Includes event manager, coin leaderboard holograms and holiday clock cleanup. Requires PlaceholderAPI and BetterHud 1.14.1+ on the server."
+          gh release upload RulexSMP-1.4.2 rulexsmp-plugin/target/RulexSMP-1.4.2.jar --clobber
