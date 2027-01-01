@@ -86,6 +86,24 @@ final class DuelSystem implements Listener, CommandExecutor {
         return true;
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCombatChat(io.papermc.paper.event.player.AsyncChatEvent event) {
+        Player p = event.getPlayer();
+        if (isTagged(p) && (plugin.privilegeSystem == null || !plugin.privilegeSystem.id(p.getUniqueId()).equalsIgnoreCase("owner"))) {
+            event.setCancelled(true);
+            p.sendMessage(ChatColor.RED + "Во время PvP писать в чат нельзя.");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCombatCommand(org.bukkit.event.player.PlayerCommandPreprocessEvent event) {
+        Player p = event.getPlayer();
+        if (isTagged(p) && (plugin.privilegeSystem == null || !plugin.privilegeSystem.id(p.getUniqueId()).equalsIgnoreCase("owner"))) {
+            event.setCancelled(true);
+            p.sendMessage(ChatColor.RED + "Во время PvP команды недоступны.");
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent event) {
         if (!(event.getEntity() instanceof Player victim)) return;
@@ -114,7 +132,7 @@ final class DuelSystem implements Listener, CommandExecutor {
         }, 0L, 20L);
         countdownTasks.put(id, task);
     }
-    private boolean isTagged(Player p) {
+    boolean isTagged(Player p) {
         Long until = taggedUntil.get(p.getUniqueId());
         return until != null && until > System.currentTimeMillis();
     }
