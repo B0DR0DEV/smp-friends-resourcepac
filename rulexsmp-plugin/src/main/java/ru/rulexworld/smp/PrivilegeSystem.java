@@ -1,13 +1,20 @@
 package ru.rulexworld.smp;
 
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.Team;
 import java.sql.*;
 import java.util.*;
 
-final class PrivilegeSystem {
+final class PrivilegeSystem implements Listener {
     private final RulexSMP plugin;
     private final Connection db;
     PrivilegeSystem(RulexSMP plugin)throws SQLException{
@@ -46,7 +53,24 @@ final class PrivilegeSystem {
     boolean give(UUID uuid,String id)throws SQLException{
         if(!plugin.getConfig().isConfigurationSection("privileges.definitions."+id))return false;
         synchronized(db){try(PreparedStatement ps=db.prepareStatement("INSERT INTO player_privileges(uuid,privilege_id,granted_at) VALUES(?,?,?) ON CONFLICT(uuid) DO UPDATE SET privilege_id=excluded.privilege_id,granted_at=excluded.granted_at")){ps.setString(1,uuid.toString());ps.setString(2,id);ps.setLong(3,System.currentTimeMillis());ps.executeUpdate();}}
-        Player p=Bukkit.getPlayer(uuid);if(p!=null)plugin.updatePlayerPresentation(p);return true;
+        Player p=Bukkit.getPlayer(uuid);if(p!=null){plugin.updatePlayerPresentation(p);refreshPlayerListName(p);}return true;
+    }
+    private void refreshPlayerListName(Player player){
+        String rank=id(player.getUniqueId());
+        String prefix=prefix(player.getUniqueId());
+        if(rank.equalsIgnoreCase("admin")||rank.equalsIgnoreCase("owner"))
+            player.setPlayerListName(ChatColor.RED+"["+rank.toUpperCase(Locale.ROOT)+"] "+player.getName());
+        else player.setPlayerListName(prefix+player.getName());
+    }
+    @EventHandler public void onJoin(org.bukkit.event.player.PlayerJoinEvent event){
+        Bukkit.getScheduler().runTask(plugin,()->{if(event.getPlayer().isOnline())refreshPlayerListName(event.getPlayer());});
+    }
+    @EventHandler public void onChat(AsyncChatEvent event){
+        String rank=id(event.getPlayer().getUniqueId());
+        if(rank.equalsIgnoreCase("admin")||rank.equalsIgnoreCase("owner")){
+            Component tag=LegacyComponentSerializer.legacyAmpersand().deserialize("&c["+rank.toUpperCase(Locale.ROOT)+"] ");
+            event.renderer((source,displayName,message,viewer)->tag.append(Component.text(source.getName()+": ",NamedTextColor.RED)).append(message.color(NamedTextColor.RED)));
+        }
     }
     void applyNameTags(Scoreboard board){
         for(Player player:Bukkit.getOnlinePlayers()){
