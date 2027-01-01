@@ -89,7 +89,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
             PluginCommand c=getCommand(cmd); if(c!=null)c.setExecutor(this);
         }
         kitSystem = new KitSystem(this);
-        if (getCommand("kit") != null) getCommand("kit").setExecutor(kitSystem);
+        if (getCommand("kit") != null) getCommand("kit").setExecutor(kitSystem);\n        getServer().getPluginManager().registerEvents(kitSystem, this);
         customItemSystem = new CustomItemSystem(this);
         if (getCommand("customitem") != null) getCommand("customitem").setExecutor(customItemSystem);
         if (getCommand("custompotion") != null) getCommand("custompotion").setExecutor(customItemSystem);
@@ -533,6 +533,19 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
         String c=command.getName().toLowerCase(Locale.ROOT);
         if(c.equals("rulesmp")){if(!(sender instanceof Player p)||!p.hasPermission("rulexsmp.admin")){sender.sendMessage(col("&cНет прав."));return true;}if(caseSystem!=null&&caseSystem.handleAdmin(p,args))return true;return admin(p,args);}
+        if(c.equals("grant")){
+            if(!sender.hasPermission("rulexsmp.admin") || !(sender instanceof Player actor && privilegeSystem!=null && privilegeSystem.id(actor.getUniqueId()).equalsIgnoreCase("owner")) && !(sender instanceof Player && sender.isOp()) && sender instanceof Player){
+                sender.sendMessage(col("&cКоманда доступна только Owner."));return true;
+            }
+            if(args.length!=2){sender.sendMessage(col("&e/grant <ник> <vip|media|tiktoker|silver|bronze|gold|owner>"));return true;}
+            String rank=args[1].toLowerCase(Locale.ROOT);
+            if(!Set.of("vip","media","tiktoker","silver","bronze","gold","owner").contains(rank)){sender.sendMessage(col("&cНеизвестная привилегия."));return true;}
+            OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]);
+            if(!target.isOnline()&&!target.hasPlayedBefore()){sender.sendMessage(col("&cИгрок не найден."));return true;}
+            try{boolean ok=privilegeSystem!=null&&privilegeSystem.give(target.getUniqueId(),rank);sender.sendMessage(col(ok?"&aПривилегия "+rank+" выдана игроку "+args[0]+".":"&cНе удалось выдать привилегию."));}
+            catch(SQLException ex){sender.sendMessage(col("&cОшибка сохранения привилегии."));}
+            return true;
+        }
         if(c.equals("rank")){
             if(!sender.hasPermission("rulexsmp.admin")){sender.sendMessage(col("&cНет прав."));return true;}
             if(args.length!=2){sender.sendMessage(col("&e/rank <ник> <id_ранга>"));return true;}
@@ -603,6 +616,18 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
                 else p.sendMessage(col("&cАукцион временно недоступен. Проверь консоль сервера."));
             }
             case "shop" -> openShop(p,"armor");
+            case "shopprice" -> {
+                if(privilegeSystem==null||!privilegeSystem.id(p.getUniqueId()).equalsIgnoreCase("owner")){p.sendMessage(col("&cТолько Owner может менять цены."));break;}
+                if(args.length!=2){p.sendMessage(col("&e/shopprice <предмет> <цена>"));break;}
+                Material material=Material.matchMaterial(args[0].toUpperCase(Locale.ROOT));
+                try{long price=Long.parseLong(args[1]);if(material==null||price<0||price>1000000000L)throw new NumberFormatException();
+                    String found=null;ConfigurationSection section=getConfig().getConfigurationSection("shop");
+                    if(section!=null)for(String cat:section.getKeys(false))if(section.isConfigurationSection(cat)&&section.getConfigurationSection(cat).contains(material.name().toLowerCase(Locale.ROOT)))found="shop."+cat+"."+material.name().toLowerCase(Locale.ROOT);
+                    if(found==null){p.sendMessage(col("&cПредмет не найден в магазине."));break;}
+                    getConfig().set(found,price);saveConfig();p.sendMessage(col("&aЦена "+pretty(material.name().toLowerCase(Locale.ROOT))+" изменена на "+price+" coins."));openShop(p,shopCategories.getOrDefault(p.getUniqueId(),"armor"));
+                }catch(NumberFormatException ex){p.sendMessage(col("&cУкажи существующий предмет и цену от 0 до 1 000 000 000."));}
+            }
+
             case "quests" -> {if(args.length>0&&args[0].equalsIgnoreCase("top"))showTop(p);else openQuests(p);}
             case "upgrader" -> openUpgrader(p);
         }return true;
