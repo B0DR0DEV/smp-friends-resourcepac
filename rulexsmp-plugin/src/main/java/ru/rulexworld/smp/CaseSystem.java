@@ -112,6 +112,12 @@ final class CaseSystem implements Listener {
         }
     }
 
+    void giveKeys(Player player, String type, int amount) {
+        if (!TYPES.contains(type) || amount < 1) return;
+        try { addKeys(player.getUniqueId(), type, amount); }
+        catch (SQLException ex) { plugin.getLogger().warning("Case key grant failed: " + ex.getMessage()); player.sendMessage(plugin.col("&cНе удалось выдать ключи кейса.")); }
+    }
+
     void openCases(Player player) {
         Inventory inv = Bukkit.createInventory(null, 27, plugin.col("&0✦ RULEX SMP &8/ &bКЕЙСЫ"));
         for (int i = 0; i < 27; i++) inv.setItem(i, item(Material.BLACK_STAINED_GLASS_PANE, " "));
