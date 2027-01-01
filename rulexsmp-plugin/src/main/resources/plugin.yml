@@ -50,6 +50,8 @@ commands:
   rank:
     description: Grant a RulexSMP rank from console or as an operator
     permission: rulexsmp.admin
+  buyer:
+    description: Open the RulexSMP buyer
   kit:
     aliases: [kits]
     description: Open privilege kits
