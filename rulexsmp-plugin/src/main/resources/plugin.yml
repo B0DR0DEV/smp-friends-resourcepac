@@ -53,3 +53,11 @@ commands:
 permissions:
   rulexsmp.admin:
     default: op
+
+  kit:
+    aliases: [kits]
+    description: Claim or manage privilege kits
+  customitem:
+    description: Create a custom named item in hand
+  custompotion:
+    description: Create a custom potion
