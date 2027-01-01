@@ -26,17 +26,23 @@ final class PrivilegeSystem implements Listener {
         plugin.getConfig().addDefault("privileges.definitions.vip.name","VIP");
         plugin.getConfig().addDefault("privileges.definitions.vip.prefix","&a[VIP] ");
         plugin.getConfig().addDefault("privileges.definitions.vip.sidebar","&aVIP");
-        plugin.getConfig().addDefault("privileges.definitions.premium.name","Premium");
-        plugin.getConfig().addDefault("privileges.definitions.premium.prefix","&b[PREMIUM] ");
-        plugin.getConfig().addDefault("privileges.definitions.premium.sidebar","&bPremium");
-        plugin.getConfig().addDefault("privileges.definitions.legend.name","Legend");
-        plugin.getConfig().addDefault("privileges.definitions.legend.prefix","&6[LEGEND] ");
-        plugin.getConfig().addDefault("privileges.definitions.legend.sidebar","&6Legend");
-        plugin.getConfig().addDefault("privileges.definitions.admin.name","Admin");
-        plugin.getConfig().addDefault("privileges.definitions.admin.prefix","&c[ADMIN] ");
-        plugin.getConfig().addDefault("privileges.definitions.admin.sidebar","&cAdmin");
+        plugin.getConfig().addDefault("privileges.definitions.media.name","Media");
+        plugin.getConfig().addDefault("privileges.definitions.media.prefix","&d[MEDIA] ");
+        plugin.getConfig().addDefault("privileges.definitions.media.sidebar","&dMedia");
+        plugin.getConfig().addDefault("privileges.definitions.tiktoker.name","Tiktoker");
+        plugin.getConfig().addDefault("privileges.definitions.tiktoker.prefix","&5[TIKTOKER] ");
+        plugin.getConfig().addDefault("privileges.definitions.tiktoker.sidebar","&5Tiktoker");
+        plugin.getConfig().addDefault("privileges.definitions.silver.name","Silver");
+        plugin.getConfig().addDefault("privileges.definitions.silver.prefix","&f[SILVER] ");
+        plugin.getConfig().addDefault("privileges.definitions.silver.sidebar","&fSilver");
+        plugin.getConfig().addDefault("privileges.definitions.bronze.name","Bronze");
+        plugin.getConfig().addDefault("privileges.definitions.bronze.prefix","&6[BRONZE] ");
+        plugin.getConfig().addDefault("privileges.definitions.bronze.sidebar","&6Bronze");
+        plugin.getConfig().addDefault("privileges.definitions.gold.name","Gold");
+        plugin.getConfig().addDefault("privileges.definitions.gold.prefix","&e[GOLD] ");
+        plugin.getConfig().addDefault("privileges.definitions.gold.sidebar","&eGold");
         plugin.getConfig().addDefault("privileges.definitions.owner.name","Owner");
-        plugin.getConfig().addDefault("privileges.definitions.owner.prefix","&c[OWNER] ");
+        plugin.getConfig().addDefault("privileges.definitions.owner.prefix","&c&l[OWNER] ");
         plugin.getConfig().addDefault("privileges.definitions.owner.sidebar","&cOwner");
         plugin.getConfig().addDefault("privileges.default","member");
         plugin.getConfig().options().copyDefaults(true);plugin.saveConfig();
@@ -59,7 +65,7 @@ final class PrivilegeSystem implements Listener {
         String rank=id(player.getUniqueId());
         Component prefixComponent=LegacyComponentSerializer.legacyAmpersand().deserialize(
                 plugin.getConfig().getString("privileges.definitions."+rank+".prefix","&7"));
-        boolean staff=rank.equalsIgnoreCase("admin")||rank.equalsIgnoreCase("owner");
+        boolean staff=rank.equalsIgnoreCase("owner");
         Component name=Component.text(player.getName());
         if(staff) { prefixComponent=prefixComponent.color(NamedTextColor.RED).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD); name=name.color(NamedTextColor.RED).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD); }
         player.playerListName(prefixComponent.append(name));
@@ -95,7 +101,7 @@ final class PrivilegeSystem implements Listener {
             if(team==null)team=board.registerNewTeam(teamName);
             Component tag=LegacyComponentSerializer.legacyAmpersand().deserialize(
                     plugin.getConfig().getString("privileges.definitions."+rank+".prefix","&7"));
-            if(rank.equalsIgnoreCase("owner")||rank.equalsIgnoreCase("admin")) {
+            if(rank.equalsIgnoreCase("owner")) {
                 tag=tag.color(NamedTextColor.RED).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD);
                 team.setColor(org.bukkit.ChatColor.RED);
             }
