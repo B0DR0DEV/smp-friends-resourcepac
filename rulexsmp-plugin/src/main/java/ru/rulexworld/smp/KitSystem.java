@@ -38,7 +38,8 @@ final class KitSystem implements CommandExecutor, Listener {
         }
         plugin.saveConfig();
     }
-    private boolean moderator(Player p) { String id=plugin.privilegeSystem==null?"":plugin.privilegeSystem.id(p.getUniqueId()); return p.isOp()||id.equalsIgnoreCase("moderator")||id.equalsIgnoreCase("mod")||id.equalsIgnoreCase("admin"); }\n    private boolean owner(Player p) {
+    private boolean moderator(Player p) { String id=plugin.privilegeSystem==null?"":plugin.privilegeSystem.id(p.getUniqueId()); return p.isOp()||id.equalsIgnoreCase("moderator")||id.equalsIgnoreCase("mod")||id.equalsIgnoreCase("admin"); }
+    private boolean owner(Player p) {
         return p.isOp() || (plugin.privilegeSystem != null && plugin.privilegeSystem.id(p.getUniqueId()).equalsIgnoreCase("owner"));
     }
     private ItemStack icon(Material mat, String name, String... lore) {
