@@ -94,13 +94,14 @@ final class EventSystem implements CommandExecutor, Listener {
             if(at.getBlock().getType().isAir()&&at.clone().add(0,1,0).getBlock().getType().isAir()){chosen=at;break;}
         }
         if(chosen==null){owner.sendMessage("§cНе удалось найти безопасное место для бочки.");return;}
-        chosen.getBlock().setType(Material.BARREL);
-        Barrel barrel=(Barrel)chosen.getBlock().getState();
+        final Location barrelLocation=chosen;
+        barrelLocation.getBlock().setType(Material.BARREL);
+        Barrel barrel=(Barrel)barrelLocation.getBlock().getState();
         List<?> loot=plugin.getConfig().getList("events.mystery_barrel.loot."+tier,List.of());
-        int added=0;for(Object value:loot)if(value instanceof ItemStack stack&&!stack.getType().isAir()){barrel.getInventory().addItem(stack.clone()).values().forEach(extra->world.dropItemNaturally(chosen,extra));added++;}
+        int added=0;for(Object value:loot)if(value instanceof ItemStack stack&&!stack.getType().isAir()){barrel.getInventory().addItem(stack.clone()).values().forEach(extra->world.dropItemNaturally(barrelLocation,extra));added++;}
         barrel.update(true,false);
-        String msg="§6§l✦ ЗАГАДОЧНАЯ БОЧКА §8» §fПоявилась бочка с лутом §e"+tier+" §fуровня! §bКоординаты: §f"+world.getName()+" "+chosen.getBlockX()+" "+chosen.getBlockY()+" "+chosen.getBlockZ();
-        Bukkit.broadcastMessage(msg);world.playSound(chosen,Sound.BLOCK_ENDER_CHEST_OPEN,1f,0.8f);world.spawnParticle(Particle.END_ROD,chosen.clone().add(.5,1,.5),35,.4,.5,.4,.03);
+        String msg="§6§l✦ ЗАГАДОЧНАЯ БОЧКА §8» §fПоявилась бочка с лутом §e"+tier+" §fуровня! §bКоординаты: §f"+world.getName()+" "+barrelLocation.getBlockX()+" "+barrelLocation.getBlockY()+" "+barrelLocation.getBlockZ();
+        Bukkit.broadcastMessage(msg);world.playSound(barrelLocation,Sound.BLOCK_ENDER_CHEST_OPEN,1f,0.8f);world.spawnParticle(Particle.END_ROD,barrelLocation.clone().add(.5,1,.5),35,.4,.5,.4,.03);
         owner.sendMessage("§aИвент запущен. Предметов в наборе: "+added+".");
     }
 }
