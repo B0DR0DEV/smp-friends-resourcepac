@@ -516,7 +516,17 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
         String c=command.getName().toLowerCase(Locale.ROOT);
         if(c.equals("rulesmp")){if(!(sender instanceof Player p)||!p.hasPermission("rulexsmp.admin")){sender.sendMessage(col("&cНет прав."));return true;}if(caseSystem!=null&&caseSystem.handleAdmin(p,args))return true;return admin(p,args);}
-        if(c.equals("rank")){\n            if(!sender.hasPermission("rulexsmp.admin")){sender.sendMessage(col("&cНет прав."));return true;}\n            if(args.length!=2){sender.sendMessage(col("&e/rank <ник> <id_ранга>"));return true;}\n            if(privilegeSystem==null){sender.sendMessage(col("&cСистема рангов недоступна."));return true;}\n            OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]);\n            if(!target.isOnline()&&!target.hasPlayedBefore()){sender.sendMessage(col("&cИгрок не найден."));return true;}\n            try{boolean ok=privilegeSystem.give(target.getUniqueId(),args[1].toLowerCase(Locale.ROOT));sender.sendMessage(col(ok?"&aРанг "+args[1]+" выдан игроку "+args[0]+".":"&cТакого ранга нет."));}\n            catch(SQLException ex){sender.sendMessage(col("&cНе удалось сохранить ранг."));}\n            return true;\n        }\n        if(c.equals("clan")){if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}if(clanSystem!=null)clanSystem.handle(p,args);else p.sendMessage(col("&cСистема кланов временно недоступна."));return true;}
+        if(c.equals("rank")){
+            if(!sender.hasPermission("rulexsmp.admin")){sender.sendMessage(col("&cНет прав."));return true;}
+            if(args.length!=2){sender.sendMessage(col("&e/rank <ник> <id_ранга>"));return true;}
+            if(privilegeSystem==null){sender.sendMessage(col("&cСистема рангов недоступна."));return true;}
+            OfflinePlayer target=Bukkit.getOfflinePlayer(args[0]);
+            if(!target.isOnline()&&!target.hasPlayedBefore()){sender.sendMessage(col("&cИгрок не найден."));return true;}
+            try{boolean ok=privilegeSystem.give(target.getUniqueId(),args[1].toLowerCase(Locale.ROOT));sender.sendMessage(col(ok?"&aРанг "+args[1]+" выдан игроку "+args[0]+".":"&cТакого ранга нет."));}
+            catch(SQLException ex){sender.sendMessage(col("&cНе удалось сохранить ранг."));}
+            return true;
+        }
+        if(c.equals("clan")){if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}if(clanSystem!=null)clanSystem.handle(p,args);else p.sendMessage(col("&cСистема кланов временно недоступна."));return true;}
         if(c.equals("cases")){if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}caseSystem.openCases(p);return true;}
         if(!(sender instanceof Player p)){sender.sendMessage("Only players can use this command.");return true;}
         switch(c){
