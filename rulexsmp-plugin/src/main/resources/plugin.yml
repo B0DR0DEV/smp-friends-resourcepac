@@ -57,6 +57,14 @@ commands:
     description: Create a custom named item in hand
   custompotion:
     description: Create a custom potion
+  setwarp:
+    description: Create or replace a named warp
+  warp:
+    description: Teleport to a named warp
+  fix:
+    description: Repair held item or all equipment
+  tg:
+    description: Open the RulexSMP Telegram link book
 permissions:
   rulexsmp.admin:
     default: op
