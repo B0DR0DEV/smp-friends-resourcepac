@@ -25,6 +25,12 @@ final class PrivilegeSystem {
         plugin.getConfig().addDefault("privileges.definitions.legend.name","Legend");
         plugin.getConfig().addDefault("privileges.definitions.legend.prefix","&6[LEGEND] ");
         plugin.getConfig().addDefault("privileges.definitions.legend.sidebar","&6Legend");
+        plugin.getConfig().addDefault("privileges.definitions.admin.name","Admin");
+        plugin.getConfig().addDefault("privileges.definitions.admin.prefix","&c[ADMIN] ");
+        plugin.getConfig().addDefault("privileges.definitions.admin.sidebar","&cAdmin");
+        plugin.getConfig().addDefault("privileges.definitions.owner.name","Owner");
+        plugin.getConfig().addDefault("privileges.definitions.owner.prefix","&c[OWNER] ");
+        plugin.getConfig().addDefault("privileges.definitions.owner.sidebar","&cOwner");
         plugin.getConfig().addDefault("privileges.default","member");
         plugin.getConfig().options().copyDefaults(true);plugin.saveConfig();
     }
