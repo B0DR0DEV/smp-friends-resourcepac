@@ -4,14 +4,19 @@ import org.bukkit.*;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.sql.*;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
-public final class TravelSystem implements CommandExecutor {
+public final class TravelSystem implements CommandExecutor, Listener {
     private final RulexSMP plugin;
     private final Map<UUID, Long> rtpCooldowns = new HashMap<>();
+    private final Map<UUID, TeleportRequest> teleportRequests = new HashMap<>();
+    private record TeleportRequest(UUID requester, long expiresAt) {}
 
     public TravelSystem(RulexSMP plugin) throws SQLException {
         this.plugin = plugin;
@@ -21,7 +26,8 @@ public final class TravelSystem implements CommandExecutor {
     }
 
     public void register() {
-        for (String name : List.of("rtp", "sethome", "home", "delhome", "homes")) {
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        for (String name : List.of("rtp", "sethome", "home", "delhome", "homes", "tpa")) {
             PluginCommand command = plugin.getCommand(name);
             if (command != null) command.setExecutor(this);
             else plugin.getLogger().warning("Command is missing from plugin.yml: " + name);
@@ -39,6 +45,7 @@ public final class TravelSystem implements CommandExecutor {
             case "home" -> teleportHome(player, args.length == 0 ? "home" : args[0]);
             case "delhome" -> deleteHome(player, args.length == 0 ? "home" : args[0]);
             case "homes" -> listHomes(player);
+            case "tpa" -> handleTpa(player, args);
             default -> { return false; }
         }
         return true;
@@ -129,6 +136,62 @@ public final class TravelSystem implements CommandExecutor {
         } catch (SQLException ex) { player.sendMessage(color("&cНе удалось получить список домов.")); }
     }
 
+    private void handleTpa(Player player, String[] args) {
+        if (args.length == 1 && args[0].equalsIgnoreCase("accept")) { acceptTeleport(player); return; }
+        if (args.length == 1 && (args[0].equalsIgnoreCase("deny") || args[0].equalsIgnoreCase("reject"))) { denyTeleport(player); return; }
+        if (args.length != 1) {
+            player.sendMessage(color("&b&lRULEXSMP &8» &fКоманды телепортации:"));
+            player.sendMessage(color("&e/tpa <ник> &7— отправить запрос игроку"));
+            player.sendMessage(color("&e/tpa accept &7— принять запрос"));
+            player.sendMessage(color("&e/tpa deny &7— отклонить запрос")); return;
+        }
+        Player target = Bukkit.getPlayerExact(args[0]);
+        if (target == null) { player.sendMessage(color("&cИгрок не найден или не в сети.")); return; }
+        if (target.getUniqueId().equals(player.getUniqueId())) { player.sendMessage(color("&cНельзя отправить запрос самому себе.")); return; }
+        TeleportRequest request = new TeleportRequest(player.getUniqueId(), System.currentTimeMillis() + 60_000L);
+        teleportRequests.put(target.getUniqueId(), request);
+        player.sendMessage(color("&aЗапрос на телепортацию отправлен игроку &f" + target.getName() + "&a. Он действует 60 секунд."));
+        target.sendMessage(color("&b&lRULEXSMP &8» &fИгрок &e" + player.getName() + " &fхочет телепортироваться к тебе."));
+        target.sendMessage(color("&aНапиши &e/tpa accept &a, чтобы принять, или &c/tpa deny &a, чтобы отклонить. &7(60 сек.)"));
+        target.playSound(target.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.4f);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (teleportRequests.get(target.getUniqueId()) == request) {
+                teleportRequests.remove(target.getUniqueId());
+                Player requester = Bukkit.getPlayer(request.requester());
+                if (requester != null) requester.sendMessage(color("&cЗапрос на телепортацию к &f" + target.getName() + " &cистёк."));
+                if (target.isOnline()) target.sendMessage(color("&7Запрос на телепортацию истёк."));
+            }
+        }, 20L * 60L);
+    }
+
+    private void acceptTeleport(Player target) {
+        TeleportRequest request = teleportRequests.remove(target.getUniqueId());
+        if (request == null || request.expiresAt() < System.currentTimeMillis()) { target.sendMessage(color("&cУ тебя нет активных запросов на телепортацию.")); return; }
+        Player requester = Bukkit.getPlayer(request.requester());
+        if (requester == null) { target.sendMessage(color("&cИгрок, отправивший запрос, уже вышел.")); return; }
+        Location destination = target.getLocation().clone();
+        target.sendMessage(color("&aТы принял запрос игрока &f" + requester.getName() + "&a."));
+        requester.sendMessage(color("&aИгрок &f" + target.getName() + " &aпринял запрос. Телепортируем..."));
+        requester.teleportAsync(destination).thenAccept(success -> Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!requester.isOnline()) return;
+            requester.sendMessage(color(success ? "&aТы телепортирован к игроку &f" + target.getName() + "&a." : "&cНе удалось телепортироваться. Попробуй ещё раз."));
+            if (target.isOnline() && success) target.sendMessage(color("&aИгрок &f" + requester.getName() + " &aтелепортировался к тебе."));
+        }));
+    }
+
+    private void denyTeleport(Player target) {
+        TeleportRequest request = teleportRequests.remove(target.getUniqueId());
+        if (request == null) { target.sendMessage(color("&cУ тебя нет активных запросов на телепортацию.")); return; }
+        Player requester = Bukkit.getPlayer(request.requester());
+        target.sendMessage(color("&7Запрос на телепортацию отклонён."));
+        if (requester != null) requester.sendMessage(color("&cИгрок &f" + target.getName() + " &cотклонил запрос на телепортацию."));
+    }
+
+    @EventHandler public void onPlayerQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        teleportRequests.remove(id);
+        teleportRequests.entrySet().removeIf(entry -> entry.getValue().requester().equals(id));
+    }
     private void randomTeleport(Player player) {
         long now = System.currentTimeMillis();
         long next = rtpCooldowns.getOrDefault(player.getUniqueId(), 0L);
