@@ -57,26 +57,42 @@ final class PrivilegeSystem implements Listener {
     }
     private void refreshPlayerListName(Player player){
         String rank=id(player.getUniqueId());
-        String prefix=prefix(player.getUniqueId());
-        if(rank.equalsIgnoreCase("admin")||rank.equalsIgnoreCase("owner"))
-            player.setPlayerListName(ChatColor.RED+"["+rank.toUpperCase(Locale.ROOT)+"] "+ChatColor.RED+player.getName());
-        else player.setPlayerListName(prefix+ChatColor.RESET+player.getName());
+        Component prefixComponent=LegacyComponentSerializer.legacyAmpersand().deserialize(
+                plugin.getConfig().getString("privileges.definitions."+rank+".prefix","&7"));
+        boolean staff=rank.equalsIgnoreCase("admin")||rank.equalsIgnoreCase("owner");
+        Component name=Component.text(player.getName());
+        if(staff) name=name.color(NamedTextColor.RED).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD);
+        player.playerListName(prefixComponent.append(name));
     }
-    @EventHandler public void onJoin(org.bukkit.event.player.PlayerJoinEvent event){
-        Bukkit.getScheduler().runTask(plugin,()->{if(event.getPlayer().isOnline())refreshPlayerListName(event.getPlayer());});
+    @EventHandler(priority=org.bukkit.event.EventPriority.MONITOR)
+    public void onJoin(org.bukkit.event.player.PlayerJoinEvent event){
+        Player player=event.getPlayer();
+        Bukkit.getScheduler().runTask(plugin,()->{if(player.isOnline())refreshPlayerListName(player);});
+        Bukkit.getScheduler().runTaskLater(plugin,()->{if(player.isOnline())refreshPlayerListName(player);},20L);
     }
-    @EventHandler(priority=org.bukkit.event.EventPriority.HIGHEST) public void onChat(AsyncChatEvent event){
-        String rank=id(event.getPlayer().getUniqueId());
-        if(rank.equalsIgnoreCase("admin")||rank.equalsIgnoreCase("owner")){
-            Component tag=Component.text("["+rank.toUpperCase(Locale.ROOT)+"] ",NamedTextColor.RED);
-            event.renderer((source,displayName,message,viewer)->tag.append(Component.text(source.getName()+": ",NamedTextColor.RED)).append(message.color(NamedTextColor.RED)));
-        }
+    @EventHandler(priority=org.bukkit.event.EventPriority.HIGHEST)
+    public void onChat(AsyncChatEvent event){
+        Player player=event.getPlayer();
+        String rank=id(player.getUniqueId());
+        Component prefixComponent=LegacyComponentSerializer.legacyAmpersand().deserialize(
+                plugin.getConfig().getString("privileges.definitions."+rank+".prefix","&7"));
+        boolean staff=rank.equalsIgnoreCase("admin")||rank.equalsIgnoreCase("owner");
+        Component name=Component.text(player.getName());
+        if(staff) name=name.color(NamedTextColor.RED).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD);
+        event.renderer((source,displayName,message,viewer)->
+                prefixComponent.append(name).append(Component.text(": ",NamedTextColor.DARK_GRAY)).append(message));
     }
     void applyNameTags(Scoreboard board){
         for(Player player:Bukkit.getOnlinePlayers()){
-            String id=id(player.getUniqueId());String teamName=("rx_"+id).substring(0,Math.min(16,("rx_"+id).length()));
-            Team team=board.getTeam(teamName);if(team==null)team=board.registerNewTeam(teamName);
-            team.prefix(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize(prefix(player.getUniqueId())));team.addEntry(player.getName());
+            String rank=id(player.getUniqueId());
+            String teamName=("rx_"+rank).substring(0,Math.min(16,("rx_"+rank).length()));
+            Team team=board.getTeam(teamName);
+            if(team==null)team=board.registerNewTeam(teamName);
+            team.prefix(LegacyComponentSerializer.legacyAmpersand().deserialize(
+                    plugin.getConfig().getString("privileges.definitions."+rank+".prefix","&7")));
+            if(rank.equalsIgnoreCase("owner")||rank.equalsIgnoreCase("admin"))
+                team.setColor(org.bukkit.ChatColor.RED);
+            team.addEntry(player.getName());
         }
     }
     List<String> rewardIds(){
