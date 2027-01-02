@@ -174,7 +174,7 @@ final class ClanSystem implements Listener {
     private boolean friendlyFire(long id)throws SQLException{try(PreparedStatement ps=db.prepareStatement("SELECT friendly_fire FROM clans WHERE id=?")){ps.setLong(1,id);try(ResultSet rs=ps.executeQuery()){return rs.next()&&rs.getInt(1)==1;}}}
     @EventHandler public void onClanDamage(EntityDamageByEntityEvent e){
         if(!(e.getEntity() instanceof Player victim))return;
-        Player attacker=e.getDamager() instanceof Player pl?pl:e.getDamager() instanceof org.bukkit.entity.Projectile projectile&&projectile.getShooter() instanceof Player pl?pl:null;
+        Player attacker=e.getDamager() instanceof Player direct?direct:e.getDamager() instanceof org.bukkit.entity.Projectile projectile&&projectile.getShooter() instanceof Player shooterPlayer?shooterPlayer:null;
         if(attacker==null)return;
         try{long a=clanOf(attacker.getUniqueId()),v=clanOf(victim.getUniqueId());if(a!=0&&a==v&&!friendlyFire(a))e.setCancelled(true);}
         catch(SQLException ex){plugin.getLogger().warning("Clan PvP check failed: "+ex.getMessage());}
