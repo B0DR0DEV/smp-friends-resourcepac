@@ -122,7 +122,7 @@ public final class RulexSMP extends JavaPlugin implements Listener, CommandExecu
         catch (SQLException ex) { getLogger().severe("Claim system startup failed: " + ex.getMessage()); }
         try { auctionSystem = new AuctionSystem(this); auctionSystem.register(); }
         catch (SQLException ex) { getLogger().severe("Auction system startup failed: " + ex.getMessage()); }
-        try { clanSystem = new ClanSystem(this); }
+        try { clanSystem = new ClanSystem(this); getServer().getPluginManager().registerEvents(clanSystem, this); }
         catch (SQLException ex) { getLogger().severe("Clan system startup failed: " + ex.getMessage()); }
         try {
             privilegeSystem = new PrivilegeSystem(this);
